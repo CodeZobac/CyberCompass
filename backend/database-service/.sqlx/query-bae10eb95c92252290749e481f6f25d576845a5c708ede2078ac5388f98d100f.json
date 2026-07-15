@@ -1,0 +1,64 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, user_id, achievement_type, achievement_name, achievement_description, earned_at, metadata as \"metadata: _\", created_at\n           FROM user_achievements WHERE user_id = $1 ORDER BY earned_at DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "user_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "achievement_type",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "achievement_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "achievement_description",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "earned_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 6,
+        "name": "metadata: _",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 7,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "bae10eb95c92252290749e481f6f25d576845a5c708ede2078ac5388f98d100f"
+}

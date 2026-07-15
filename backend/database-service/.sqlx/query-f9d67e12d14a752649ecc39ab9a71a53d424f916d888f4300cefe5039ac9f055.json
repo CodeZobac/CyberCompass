@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE profile_share_links SET is_active = false WHERE user_id = $1 AND is_active = true",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f9d67e12d14a752649ecc39ab9a71a53d424f916d888f4300cefe5039ac9f055"
+}

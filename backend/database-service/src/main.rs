@@ -1,0 +1,157 @@
+mod db;
+mod error;
+mod handlers;
+mod middleware;
+mod models;
+
+use axum::{
+    routing::{get, post},
+    Router,
+};
+use tower_http::cors::{CorsLayer, Any};
+use utoipa::OpenApi;
+use utoipa_swagger_ui::SwaggerUi;
+
+use crate::error::ServerError;
+
+#[derive(OpenApi)]
+#[openapi(
+    paths(
+        handlers::get_challenges,
+        handlers::record_progress,
+        handlers::submit_question,
+        handlers::get_progress,
+        handlers::get_analytics,
+        handlers::get_achievements,
+        handlers::create_achievement,
+        handlers::create_share_link,
+        handlers::get_share_links,
+        handlers::delete_share_link,
+        handlers::get_shared_profile,
+        handlers::check_admin,
+        handlers::list_admins,
+        handlers::add_admin,
+        handlers::list_questions,
+        handlers::approve_question,
+    ),
+    components(schemas(
+        models::challenge::ChallengeCategory,
+        models::challenge::Challenge,
+        models::challenge::ChallengeWithI18n,
+        models::challenge::ChallengeOptionWithI18n,
+        models::challenge::RecordProgressRequest,
+        models::challenge::RecordProgressResponse,
+        models::challenge::SubmitQuestionRequest,
+        models::challenge::SubmitQuestionResponse,
+        models::user::User,
+        models::user::Claims,
+        models::progress::UserChallengeProgress,
+        models::progress::AnonymousProgressRequest,
+        models::progress::AnonymousProgressResponse,
+        models::progress::MigrateProgressRequest,
+        models::progress::MigrateProgressResponse,
+        models::progress::BeaconSyncRequest,
+        models::progress::BeaconSyncResponse,
+        models::profile::ProfileAnalytics,
+        models::profile::CategoryBreakdown,
+        models::profile::RecentActivity,
+        models::profile::UserAchievement,
+        models::profile::WeakArea,
+        models::profile::StreakData,
+        models::profile::PeerComparison,
+        models::profile::CreateShareLinkRequest,
+        models::profile::CreateShareLinkResponse,
+        models::admin::AdminCheckResponse,
+        models::admin::AdminUser,
+        models::admin::AddAdminRequest,
+        models::admin::PendingChallenge,
+        models::admin::ApproveQuestionRequest,
+        handlers::progress::ProgressItem,
+        handlers::progress::ProgressWithChallenge,
+    )),
+    modifiers(&SecurityAddon),
+    tags(
+        (name = "challenges", description = "Challenge management"),
+        (name = "progress", description = "User progress tracking"),
+        (name = "profile", description = "Profile and analytics"),
+        (name = "admin", description = "Admin operations"),
+    )
+)]
+struct ApiDoc;
+
+struct SecurityAddon;
+
+impl utoipa::Modify for SecurityAddon {
+    fn modify(&self, openapi: &mut utoipa::openapi::OpenApi) {
+        if let Some(components) = openapi.components.as_mut() {
+            components.add_security_scheme(
+                "bearer_auth",
+                utoipa::openapi::security::SecurityScheme::Http(
+                    utoipa::openapi::security::Http::new(
+                        utoipa::openapi::security::HttpAuthScheme::Bearer,
+                    ),
+                ),
+            );
+        }
+    }
+}
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    dotenvy::dotenv().ok();
+    tracing_subscriber::fmt()
+        .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
+        .init();
+
+    let database_url = std::env::var("DATABASE_URL")
+        .expect("DATABASE_URL must be set");
+    let host = std::env::var("BACKEND_HOST").unwrap_or_else(|_| "0.0.0.0".into());
+    let port: u16 = std::env::var("BACKEND_PORT")
+        .unwrap_or_else(|_| "8080".into())
+        .parse()?;
+
+    let pool = db::init_pool(&database_url).await?;
+    tracing::info!("Database connection pool established");
+
+    db::run_migrations(&pool).await?;
+    tracing::info!("Database migrations applied");
+
+    let cors = CorsLayer::new()
+        .allow_origin(Any)
+        .allow_methods(Any)
+        .allow_headers(Any);
+
+    let public_routes = Router::new()
+        .route("/api/admin/check", get(handlers::check_admin));
+
+    let authenticated_routes = Router::new()
+        .route("/api/challenges", get(handlers::get_challenges).post(handlers::record_progress))
+        .route("/api/challenges/submit", post(handlers::submit_question))
+        .route("/api/progress", get(handlers::get_progress))
+        .route("/api/progress/anonymous", post(handlers::record_anonymous_progress))
+        .route("/api/progress/migrate", post(handlers::migrate_anonymous_progress))
+        .route("/api/progress/beacon", post(handlers::beacon_sync))
+        .route("/api/profile/analytics", get(handlers::get_analytics))
+        .route("/api/profile/achievements", get(handlers::get_achievements).post(handlers::create_achievement))
+        .route("/api/profile/share", post(handlers::create_share_link).get(handlers::get_share_links).delete(handlers::delete_share_link))
+        .route("/api/profile/shared/{token}", get(handlers::get_shared_profile))
+        .route("/api/admin/users", get(handlers::list_admins).post(handlers::add_admin))
+        .route("/api/admin/questions", get(handlers::list_questions))
+        .route("/api/admin/questions/{id}/approve", post(handlers::approve_question))
+        .layer(axum::middleware::from_fn(crate::middleware::auth_middleware));
+
+    let app = Router::new()
+        .merge(public_routes)
+        .merge(authenticated_routes)
+        .merge(SwaggerUi::new("/swagger-ui").url("/api-docs/openapi.json", ApiDoc::openapi()))
+        .layer(cors)
+        .with_state(pool);
+
+    let addr = format!("{}:{}", host, port);
+    tracing::info!("Backend service listening on {}", addr);
+
+    let listener = tokio::net::TcpListener::bind(&addr).await?;
+    axum::serve(listener, app).await?;
+
+    Ok(())
+}

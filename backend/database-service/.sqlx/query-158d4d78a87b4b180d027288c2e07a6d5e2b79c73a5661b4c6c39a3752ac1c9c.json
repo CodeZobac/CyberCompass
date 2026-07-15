@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE pending_challenges SET\n           status = 'approved',\n           reviewed_by_admin_id = $1,\n           reviewed_at = NOW(),\n           translated_title_en = $2,\n           translated_title_pt = $3,\n           translated_description_en = $4,\n           translated_description_pt = $5,\n           translated_options = $6,\n           assigned_difficulty = $7\n           WHERE id = $8",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Jsonb",
+        "Int4",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "158d4d78a87b4b180d027288c2e07a6d5e2b79c73a5661b4c6c39a3752ac1c9c"
+}

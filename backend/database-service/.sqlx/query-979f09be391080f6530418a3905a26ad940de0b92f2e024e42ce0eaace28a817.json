@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO anonymous_progress (session_id, challenge_id, selected_option_id, is_completed, completed_at)\n           VALUES ($1, $2, $3, true, NOW())\n           ON CONFLICT (session_id, challenge_id) DO UPDATE\n           SET selected_option_id = $3, is_completed = true, completed_at = NOW(), updated_at = NOW()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "979f09be391080f6530418a3905a26ad940de0b92f2e024e42ce0eaace28a817"
+}

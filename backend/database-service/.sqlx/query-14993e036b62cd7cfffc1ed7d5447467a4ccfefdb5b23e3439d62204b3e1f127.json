@@ -1,0 +1,58 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, user_id, email, is_root_admin, can_manage_admins, added_by_admin_id, created_at\n           FROM admin_users WHERE user_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "user_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "email",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "is_root_admin",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 4,
+        "name": "can_manage_admins",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 5,
+        "name": "added_by_admin_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 6,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "14993e036b62cd7cfffc1ed7d5447467a4ccfefdb5b23e3439d62204b3e1f127"
+}

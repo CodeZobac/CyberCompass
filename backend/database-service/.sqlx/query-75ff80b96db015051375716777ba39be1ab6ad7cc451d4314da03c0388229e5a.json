@@ -1,0 +1,62 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO admin_users (user_id, email, is_root_admin, can_manage_admins, added_by_admin_id)\n           VALUES ($1, $2, $3, $4, $5)\n           RETURNING id, user_id, email, is_root_admin, can_manage_admins, added_by_admin_id, created_at",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "user_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "email",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "is_root_admin",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 4,
+        "name": "can_manage_admins",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 5,
+        "name": "added_by_admin_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 6,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Bool",
+        "Bool",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "75ff80b96db015051375716777ba39be1ab6ad7cc451d4314da03c0388229e5a"
+}
