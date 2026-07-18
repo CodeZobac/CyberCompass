@@ -7,7 +7,7 @@ use uuid::Uuid;
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow, ToSchema)]
 pub struct AdminUser {
     pub id: Uuid,
-    pub user_id: Uuid,
+    pub user_id: String,
     pub email: String,
     pub is_root_admin: bool,
     pub can_manage_admins: bool,
@@ -44,7 +44,7 @@ pub struct PendingChallenge {
     pub id: Uuid,
     pub title: String,
     pub description: Option<String>,
-    pub submitted_by_user_id: Option<Uuid>,
+    pub submitted_by_user_id: Option<String>,
     pub submitted_language: Option<String>,
     pub options: serde_json::Value,
     pub assigned_category_id: Option<Uuid>,

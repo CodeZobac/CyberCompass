@@ -7,7 +7,7 @@ use uuid::Uuid;
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow, ToSchema)]
 pub struct UserChallengeProgress {
     pub id: Uuid,
-    pub user_id: Uuid,
+    pub user_id: String,
     pub challenge_id: Uuid,
     pub is_completed: bool,
     pub selected_option_id: Option<Uuid>,

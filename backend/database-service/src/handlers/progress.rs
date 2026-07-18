@@ -9,6 +9,7 @@ use uuid::Uuid;
 
 use crate::db::Db;
 use crate::middleware::Auth;
+use crate::models::progress::MigrateDetail;
 use crate::ServerError;
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -42,7 +43,7 @@ pub async fn get_progress(
     auth: Auth,
     State(db): State<Db>,
 ) -> Result<impl IntoResponse, ServerError> {
-    let user_id = Uuid::parse_str(&auth.0.user_id).map_err(|_| ServerError::Unauthorized)?;
+    let user_id = &auth.0.user_id;
 
     let rows = sqlx::query!(
         r#"SELECT
@@ -148,6 +149,7 @@ pub struct MigrateResult {
     pub migrated: i32,
     pub conflicts: i32,
     pub failed: i32,
+    pub details: Vec<MigrateDetail>,
 }
 
 pub async fn migrate_anonymous_progress(
@@ -155,11 +157,12 @@ pub async fn migrate_anonymous_progress(
     State(db): State<Db>,
     Json(body): Json<MigrateProgressBody>,
 ) -> Result<impl IntoResponse, ServerError> {
-    let user_id = Uuid::parse_str(&auth.0.user_id).map_err(|_| ServerError::Unauthorized)?;
+    let user_id = &auth.0.user_id;
 
     let mut migrated = 0i32;
     let mut conflicts = 0i32;
     let mut failed = 0i32;
+    let mut details: Vec<MigrateDetail> = Vec::new();
 
     for item in body.anonymous_progress {
         let existing = sqlx::query_scalar!(
@@ -173,6 +176,11 @@ pub async fn migrate_anonymous_progress(
         match existing {
             Ok(Some(_)) => {
                 conflicts += 1;
+                details.push(MigrateDetail {
+                    challenge_id: item.challenge_id,
+                    status: "conflict".into(),
+                    reason: Some("Challenge already completed by this user".into()),
+                });
             }
             Ok(None) => {
                 let result = sqlx::query!(
@@ -188,12 +196,31 @@ pub async fn migrate_anonymous_progress(
                 .await;
 
                 match result {
-                    Ok(_) => migrated += 1,
-                    Err(_) => failed += 1,
+                    Ok(_) => {
+                        migrated += 1;
+                        details.push(MigrateDetail {
+                            challenge_id: item.challenge_id,
+                            status: "migrated".into(),
+                            reason: None,
+                        });
+                    }
+                    Err(e) => {
+                        failed += 1;
+                        details.push(MigrateDetail {
+                            challenge_id: item.challenge_id,
+                            status: "failed".into(),
+                            reason: Some(e.to_string()),
+                        });
+                    }
                 }
             }
-            Err(_) => {
+            Err(e) => {
                 failed += 1;
+                details.push(MigrateDetail {
+                    challenge_id: item.challenge_id,
+                    status: "failed".into(),
+                    reason: Some(e.to_string()),
+                });
             }
         }
     }
@@ -214,6 +241,7 @@ pub async fn migrate_anonymous_progress(
         migrated,
         conflicts,
         failed,
+        details,
     }))
 }
 
@@ -241,23 +269,20 @@ pub struct BeaconSyncResult {
 }
 
 pub async fn beacon_sync(
-    auth: Auth,
     State(db): State<Db>,
     Json(body): Json<BeaconSyncBody>,
 ) -> Result<impl IntoResponse, ServerError> {
-    let user_id = Uuid::parse_str(&auth.0.user_id).map_err(|_| ServerError::Unauthorized)?;
-
     let total = body.items.len() as i32;
     let mut processed = 0i32;
     let mut failed_count = 0i32;
 
     for item in &body.items {
         let result = sqlx::query!(
-            r#"INSERT INTO user_challenge_progress (user_id, challenge_id, selected_option_id, is_completed, completed_at)
+            r#"INSERT INTO anonymous_progress (session_id, challenge_id, selected_option_id, is_completed, completed_at)
                VALUES ($1, $2, $3, $4, NOW())
-               ON CONFLICT (user_id, challenge_id) DO UPDATE
+               ON CONFLICT (session_id, challenge_id) DO UPDATE
                SET selected_option_id = $3, is_completed = true, completed_at = NOW(), updated_at = NOW()"#,
-            user_id,
+            item.session_id,
             item.challenge_id,
             item.selected_option_id,
             item.is_completed
@@ -272,9 +297,8 @@ pub async fn beacon_sync(
     }
 
     sqlx::query!(
-        r#"INSERT INTO progress_sync_log (user_id, session_id, sync_type, challenges_synced)
-           VALUES ($1, $2, $3, $4)"#,
-        user_id,
+        r#"INSERT INTO progress_sync_log (session_id, sync_type, challenges_synced)
+           VALUES ($1, $2, $3)"#,
         body.items.first().map(|i| i.session_id.clone()).unwrap_or_default(),
         body.sync_type,
         processed

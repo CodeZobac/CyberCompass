@@ -23,8 +23,9 @@ pub async fn get_analytics(
     auth: Auth,
     State(db): State<Db>,
 ) -> Result<impl IntoResponse, ServerError> {
-    let user_id = Uuid::parse_str(&auth.0.user_id).map_err(|_| ServerError::Unauthorized)?;
-    super::analytics::calculate_analytics(user_id, &db).await
+    let user_id = auth.0.user_id.clone();
+    let analytics = super::analytics::calculate_analytics(&user_id, &db).await?;
+    Ok(Json(analytics))
 }
 
 #[utoipa::path(
@@ -40,7 +41,7 @@ pub async fn get_achievements(
     auth: Auth,
     State(db): State<Db>,
 ) -> Result<impl IntoResponse, ServerError> {
-    let user_id = Uuid::parse_str(&auth.0.user_id).map_err(|_| ServerError::Unauthorized)?;
+    let user_id = &auth.0.user_id;
 
     let achievements = sqlx::query_as!(
         UserAchievement,
@@ -71,7 +72,7 @@ pub async fn create_achievement(
     State(db): State<Db>,
     Json(body): Json<CreateAchievementRequest>,
 ) -> Result<impl IntoResponse, ServerError> {
-    let user_id = Uuid::parse_str(&auth.0.user_id).map_err(|_| ServerError::Unauthorized)?;
+    let user_id = &auth.0.user_id;
 
     let existing = sqlx::query_scalar!(
         r#"SELECT id FROM user_achievements
@@ -123,7 +124,7 @@ pub async fn create_share_link(
     State(db): State<Db>,
     Json(body): Json<CreateShareLinkRequest>,
 ) -> Result<impl IntoResponse, ServerError> {
-    let user_id = Uuid::parse_str(&auth.0.user_id).map_err(|_| ServerError::Unauthorized)?;
+    let user_id = &auth.0.user_id;
 
     let token = Uuid::new_v4().to_string().replace('-', "");
     let days = body.expires_in_days.unwrap_or(30);
@@ -171,7 +172,7 @@ pub async fn get_share_links(
     auth: Auth,
     State(db): State<Db>,
 ) -> Result<impl IntoResponse, ServerError> {
-    let user_id = Uuid::parse_str(&auth.0.user_id).map_err(|_| ServerError::Unauthorized)?;
+    let user_id = &auth.0.user_id;
 
     let rows = sqlx::query!(
         r#"SELECT id, token, expires_at, view_count, created_at
@@ -215,7 +216,7 @@ pub async fn delete_share_link(
     State(db): State<Db>,
     Json(body): Json<serde_json::Value>,
 ) -> Result<impl IntoResponse, ServerError> {
-    let user_id = Uuid::parse_str(&auth.0.user_id).map_err(|_| ServerError::Unauthorized)?;
+    let user_id = &auth.0.user_id;
     let token = body["token"].as_str().ok_or(ServerError::BadRequest("Token required".into()))?;
 
     sqlx::query!(
@@ -273,7 +274,10 @@ pub async fn get_shared_profile(
     .await
     .ok();
 
+    let analytics = super::analytics::calculate_analytics(&share.user_id, &db).await?;
+
     Ok(Json(serde_json::json!({
+        "analytics": analytics,
         "userInfo": {
             "name": share.name,
             "joinDate": share.user_created_at,
@@ -284,4 +288,72 @@ pub async fn get_shared_profile(
             "createdAt": share.created_at,
         }
     })))
+}
+
+#[derive(Debug, serde::Deserialize, utoipa::ToSchema)]
+pub struct ExportRequest {
+    pub format: Option<String>,
+}
+
+#[utoipa::path(
+    post,
+    path = "/api/profile/export",
+    request_body = ExportRequest,
+    responses(
+        (status = 200, description = "Profile export data"),
+        (status = 401, description = "Unauthorized"),
+    ),
+    security(("bearer_auth" = []))
+)]
+pub async fn export_profile(
+    auth: Auth,
+    State(db): State<Db>,
+    Json(body): Json<ExportRequest>,
+) -> Result<axum::response::Response, ServerError> {
+    let user_id = &auth.0.user_id;
+
+    let analytics = super::analytics::calculate_analytics(user_id, &db).await?;
+
+    let user = sqlx::query!(
+        r#"SELECT name, email, created_at FROM users WHERE id = $1"#,
+        user_id
+    )
+    .fetch_optional(&db)
+    .await
+    .map_err(|e| ServerError::Internal(e.to_string()))?;
+
+    let generated_at = chrono::Utc::now();
+
+    let export_data = serde_json::json!({
+        "userInfo": {
+            "name": user.as_ref().and_then(|u| u.name.as_deref()).unwrap_or("Unknown User"),
+            "email": user.as_ref().and_then(|u| u.email.as_deref()).unwrap_or(""),
+            "joinDate": user.as_ref().map(|u| u.created_at).unwrap_or_else(|| generated_at),
+        },
+        "analytics": analytics,
+        "generatedAt": generated_at,
+    });
+
+    let format = body.format.as_deref().unwrap_or("json");
+
+    if format == "json" {
+        let mut response = Json(export_data).into_response();
+        response.headers_mut().insert(
+            axum::http::header::CONTENT_DISPOSITION,
+            format!(
+                "attachment; filename=\"cyber-compass-profile-{}.json\"",
+                generated_at.format("%Y-%m-%d")
+            )
+            .parse()
+            .unwrap(),
+        );
+        Ok(response)
+    } else {
+        Ok(Json(serde_json::json!({
+            "success": true,
+            "data": export_data,
+            "message": "Export data prepared for PDF generation",
+        }))
+        .into_response())
+    }
 }

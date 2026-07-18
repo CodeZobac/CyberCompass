@@ -1,6 +1,6 @@
 use axum::{
     async_trait,
-    extract::{FromRequestParts, Request},
+    extract::{FromRequestParts, Request, State},
     http::request::Parts,
     middleware::Next,
     response::Response,
@@ -8,6 +8,7 @@ use axum::{
 use jsonwebtoken::{decode, DecodingKey, Validation, Algorithm};
 use serde::Deserialize;
 
+use crate::db::Db;
 use crate::models::user::Claims;
 use crate::ServerError;
 
@@ -15,6 +16,7 @@ use crate::ServerError;
 pub struct AuthUser {
     pub user_id: String,
     pub email: Option<String>,
+    pub name: Option<String>,
 }
 
 impl AuthUser {
@@ -22,6 +24,7 @@ impl AuthUser {
         Self {
             user_id: claims.sub.clone(),
             email: claims.email.clone(),
+            name: claims.name.clone(),
         }
     }
 }
@@ -45,6 +48,7 @@ impl<S: Send + Sync> FromRequestParts<S> for Auth {
 }
 
 pub async fn auth_middleware(
+    State(db): State<Db>,
     mut req: Request,
     next: Next,
 ) -> Result<Response, ServerError> {
@@ -91,6 +95,27 @@ pub async fn auth_middleware(
         .map_err(|_| ServerError::Unauthorized)?;
 
     let auth_user = AuthUser::from_claims(&token_data.claims);
+
+    // Auto-upsert: ensure a user row exists for this authenticated identity.
+    // This replaces the old NextAuth/Supabase adapter that created users on login.
+    // We use ON CONFLICT to handle both insert (first login) and update (subsequent logins).
+    if let Err(e) = sqlx::query!(
+        r#"INSERT INTO users (id, name, email, created_at, updated_at)
+           VALUES ($1, $2, $3, NOW(), NOW())
+           ON CONFLICT (id) DO UPDATE SET
+             email = COALESCE(EXCLUDED.email, users.email),
+             name = COALESCE(EXCLUDED.name, users.name),
+             updated_at = NOW()"#,
+        auth_user.user_id,
+        auth_user.name,
+        auth_user.email,
+    )
+    .execute(&db)
+    .await
+    {
+        tracing::error!("Failed to upsert user {}: {}", auth_user.user_id, e);
+    }
+
     req.extensions_mut().insert(auth_user);
 
     Ok(next.run(req).await)

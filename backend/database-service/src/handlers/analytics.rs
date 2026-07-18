@@ -1,7 +1,6 @@
 use std::collections::HashMap;
 use uuid::Uuid;
 
-use axum::response::IntoResponse;
 use crate::db::Db;
 use crate::models::profile::*;
 use crate::ServerError;
@@ -37,9 +36,9 @@ struct ChallengeRow {
 }
 
 pub async fn calculate_analytics(
-    user_id: Uuid,
+    user_id: &str,
     db: &Db,
-) -> Result<axum::response::Response, ServerError> {
+) -> Result<ProfileAnalytics, ServerError> {
     let progress_rows = sqlx::query!(
         r#"SELECT
             ucp.challenge_id,
@@ -192,7 +191,7 @@ pub async fn calculate_analytics(
         peer_comparison,
     };
 
-    Ok(axum::Json(analytics).into_response())
+    Ok(analytics)
 }
 
 fn calculate_ethical_score(

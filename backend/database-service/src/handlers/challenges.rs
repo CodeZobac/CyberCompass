@@ -144,7 +144,7 @@ pub async fn record_progress(
     State(db): State<Db>,
     Json(body): Json<RecordProgressRequest>,
 ) -> Result<impl IntoResponse, ServerError> {
-    let user_id = Uuid::parse_str(&auth.0.user_id).map_err(|_| ServerError::Unauthorized)?;
+    let user_id = &auth.0.user_id;
 
     let selected_option = sqlx::query_scalar!(
         r#"SELECT is_correct FROM challenge_options WHERE id = $1 AND challenge_id = $2"#,
@@ -225,7 +225,11 @@ pub async fn submit_question(
     State(db): State<Db>,
     Json(body): Json<SubmitQuestionRequest>,
 ) -> Result<impl IntoResponse, ServerError> {
-    let user_id = Uuid::parse_str(&auth.0.user_id).ok();
+    let user_id = if auth.0.user_id.is_empty() {
+        None
+    } else {
+        Some(auth.0.user_id.clone())
+    };
 
     let category_row = sqlx::query_scalar!(
         r#"SELECT id FROM challenge_categories WHERE slug = $1"#,

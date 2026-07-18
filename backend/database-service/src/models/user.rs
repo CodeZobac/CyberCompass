@@ -6,7 +6,7 @@ use uuid::Uuid;
 
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow, ToSchema)]
 pub struct User {
-    pub id: Uuid,
+    pub id: String,
     pub name: Option<String>,
     pub email: Option<String>,
     pub email_verified: Option<DateTime<Utc>>,
@@ -18,7 +18,7 @@ pub struct User {
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow, ToSchema)]
 pub struct Account {
     pub id: Uuid,
-    pub user_id: Uuid,
+    pub user_id: String,
     #[serde(rename = "type")]
     pub account_type: String,
     pub provider: String,
@@ -37,7 +37,7 @@ pub struct Account {
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow, ToSchema)]
 pub struct Session {
     pub id: Uuid,
-    pub user_id: Uuid,
+    pub user_id: String,
     pub expires: DateTime<Utc>,
     pub session_token: String,
 }
@@ -52,7 +52,7 @@ pub struct CreateUserRequest {
 
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct LinkAccountRequest {
-    pub user_id: Uuid,
+    pub user_id: String,
     #[serde(rename = "type")]
     pub account_type: String,
     pub provider: String,
@@ -70,7 +70,7 @@ pub struct LinkAccountRequest {
 
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct CreateSessionRequest {
-    pub user_id: Uuid,
+    pub user_id: String,
     pub expires: DateTime<Utc>,
     pub session_token: String,
 }
@@ -85,6 +85,7 @@ pub struct SessionWithUser {
 pub struct Claims {
     pub sub: String,
     pub email: Option<String>,
+    pub name: Option<String>,
     pub exp: i64,
     pub iat: i64,
 }

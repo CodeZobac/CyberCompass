@@ -79,7 +79,7 @@ pub struct ChallengeOptionWithI18n {
 pub struct RecordProgressRequest {
     pub challenge_id: Uuid,
     pub option_id: Uuid,
-    pub user_id: Option<Uuid>,
+    pub user_id: Option<String>,
 }
 
 #[derive(Debug, Serialize, ToSchema)]

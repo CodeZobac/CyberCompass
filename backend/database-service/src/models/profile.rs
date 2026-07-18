@@ -6,7 +6,7 @@ use uuid::Uuid;
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct UserAchievement {
     pub id: Uuid,
-    pub user_id: Uuid,
+    pub user_id: String,
     pub achievement_type: String,
     pub achievement_name: String,
     pub achievement_description: Option<String>,
@@ -41,6 +41,7 @@ pub struct CreateShareLinkRequest {
 
 #[derive(Debug, Serialize, ToSchema)]
 pub struct CreateShareLinkResponse {
+    #[serde(rename = "shareUrl")]
     pub share_url: String,
     pub token: String,
     pub expires_at: DateTime<Utc>,

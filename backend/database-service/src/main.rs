@@ -5,7 +5,7 @@ mod middleware;
 mod models;
 
 use axum::{
-    routing::{get, post},
+    routing::{get, post, put},
     Router,
 };
 use tower_http::cors::{CorsLayer, Any};
@@ -28,9 +28,12 @@ use crate::error::ServerError;
         handlers::get_share_links,
         handlers::delete_share_link,
         handlers::get_shared_profile,
+        handlers::export_profile,
         handlers::check_admin,
         handlers::list_admins,
         handlers::add_admin,
+        handlers::update_admin,
+        handlers::delete_admin,
         handlers::list_questions,
         handlers::approve_question,
     ),
@@ -64,8 +67,10 @@ use crate::error::ServerError;
         models::admin::AdminCheckResponse,
         models::admin::AdminUser,
         models::admin::AddAdminRequest,
+        models::admin::UpdateAdminRequest,
         models::admin::PendingChallenge,
         models::admin::ApproveQuestionRequest,
+        models::progress::MigrateDetail,
         handlers::progress::ProgressItem,
         handlers::progress::ProgressWithChallenge,
     )),
@@ -122,23 +127,28 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .allow_headers(Any);
 
     let public_routes = Router::new()
-        .route("/api/admin/check", get(handlers::check_admin));
+        .route("/api/progress/anonymous", post(handlers::record_anonymous_progress))
+        .route("/api/progress/beacon", post(handlers::beacon_sync));
 
     let authenticated_routes = Router::new()
         .route("/api/challenges", get(handlers::get_challenges).post(handlers::record_progress))
         .route("/api/challenges/submit", post(handlers::submit_question))
         .route("/api/progress", get(handlers::get_progress))
-        .route("/api/progress/anonymous", post(handlers::record_anonymous_progress))
         .route("/api/progress/migrate", post(handlers::migrate_anonymous_progress))
-        .route("/api/progress/beacon", post(handlers::beacon_sync))
         .route("/api/profile/analytics", get(handlers::get_analytics))
         .route("/api/profile/achievements", get(handlers::get_achievements).post(handlers::create_achievement))
         .route("/api/profile/share", post(handlers::create_share_link).get(handlers::get_share_links).delete(handlers::delete_share_link))
         .route("/api/profile/shared/{token}", get(handlers::get_shared_profile))
+        .route("/api/admin/check", get(handlers::check_admin))
         .route("/api/admin/users", get(handlers::list_admins).post(handlers::add_admin))
+        .route("/api/admin/users/{id}", put(handlers::update_admin).delete(handlers::delete_admin))
         .route("/api/admin/questions", get(handlers::list_questions))
         .route("/api/admin/questions/{id}/approve", post(handlers::approve_question))
-        .layer(axum::middleware::from_fn(crate::middleware::auth_middleware));
+        .route("/api/profile/export", post(handlers::export_profile))
+        .layer(axum::middleware::from_fn_with_state(
+            pool.clone(),
+            crate::middleware::auth_middleware,
+        ));
 
     let app = Router::new()
         .merge(public_routes)
