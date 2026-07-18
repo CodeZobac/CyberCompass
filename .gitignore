@@ -47,3 +47,7 @@ start-mcp-*.sh
 # Rust build artifacts
 **/target/
 
+# SQLx metadata
+.sqlx/
+**/.sqlx/
+*.sqlx
