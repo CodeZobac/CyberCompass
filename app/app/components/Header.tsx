@@ -11,37 +11,41 @@ const Header = () => {
     const { theme } = useTheme();
 
     return (
-        <header className="bg-bg text-white p-4 shadow-md border-b border-gray-700/30 flex justify-between items-center">
-<Link href="/">
+        <header className="border-b border-gray-700/30 bg-bg p-3 text-white shadow-md sm:p-4">
+            <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-3">
+                <Link href="/" className="min-w-0 shrink-0">
             <div className="flex items-center">
-                <Image
-                    src="/logo-animated.gif"
-                    alt="Cyber Compass"
-                    width={100}
-                    height={100}
-                    className="mr-8 ml-24"
-                />
-                {theme === "dark" ? (
-                    <Image
-                        src="/cyber-compass-white.svg"
-                        alt="Cyber Compass"
-                        width={250}
-                        height={125}
-                    />
-                ) : (
-                    <Image
-                        src="/cyber-compass-black.svg"
-                        alt="Cyber Compass"
-                        width={250}
-                        height={125}
-                    />
-                )}
-            </div>
-</Link>
-            <div className="flex items-center gap-4 px-4 mr-24">
-                <CompactSyncStatus />
-                <HeaderMenu />
-                <LanguageSwitcher />
+                 <Image
+                     src="/logo-animated.gif"
+                     alt="Cyber Compass"
+                     width={80}
+                     height={80}
+                     className="size-14 sm:mr-4 sm:size-20"
+                 />
+                 {theme === "dark" ? (
+                     <Image
+                         src="/cyber-compass-white.svg"
+                         alt="Cyber Compass"
+                         width={250}
+                         height={125}
+                         className="hidden w-40 sm:block lg:w-[250px]"
+                     />
+                 ) : (
+                     <Image
+                         src="/cyber-compass-black.svg"
+                         alt="Cyber Compass"
+                         width={250}
+                         height={125}
+                         className="hidden w-40 sm:block lg:w-[250px]"
+                     />
+                 )}
+             </div>
+                </Link>
+                <div className="flex min-w-0 items-center gap-2 sm:gap-4">
+                    <CompactSyncStatus />
+                    <HeaderMenu />
+                    <LanguageSwitcher />
+                </div>
             </div>
         </header>
     );

@@ -1,78 +1,61 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth';
-import { authOptions } from '@lib/auth';
-import { 
-  getChallengesByCategorySlug, 
-  recordChallengeProgress,  
-} from '@lib/challenges';
+import { NextRequest } from 'next/server';
+import { proxyJson, camelToSnakeKeys, snakeToCamelKeys } from '@lib/backendProxy';
 
-// Get challenges for a specific category
-export async function GET(request: NextRequest) {
-  try {
-    // Check for authentication
-    const session = await getServerSession(authOptions);
-    if (!session?.user) {
-      return NextResponse.json(
-        { error: 'Authentication required' },
-        { status: 401 }
-      );
-    }
+/* eslint-disable @typescript-eslint/no-explicit-any */
 
-    // Get category from URL
-    const searchParams = request.nextUrl.searchParams;
-    const category = searchParams.get('category');
-    
-    if (!category) {
-      return NextResponse.json(
-        { error: 'Category parameter is required' },
-        { status: 400 }
-      );
-    }
-
-    // Fetch challenges for the category
-    const challenges = await getChallengesByCategorySlug(category);
-    
-    return NextResponse.json({ challenges });
-  } catch (error) {
-    console.error('Error fetching challenges:', error);
-    return NextResponse.json(
-      { error: 'Failed to fetch challenges' },
-      { status: 500 }
-    );
-  }
+function transformChallenges(data: any): any {
+  const challenges = (data.challenges || []).map((c: any) => {
+    const locale = c.locale || 'en';
+    return {
+      id: c.id,
+      category_id: c.category_id,
+      title: c.localized_title || c.title,
+      description: c.localized_description || c.description,
+      difficulty: c.difficulty,
+      order_index: c.order_index,
+      created_at: c.created_at,
+      updated_at: c.updated_at,
+      i18n: {
+        [locale]: {
+          title: c.localized_title || c.title,
+          description: c.localized_description || c.description,
+        },
+      },
+      options: (c.options || []).map((opt: any) => ({
+        id: opt.id,
+        challenge_id: opt.challenge_id,
+        content: opt.localized_content || opt.content,
+        is_correct: opt.is_correct,
+        created_at: opt.created_at,
+        updated_at: opt.updated_at,
+        i18n: {
+          [opt.locale || locale]: {
+            content: opt.localized_content || opt.content,
+          },
+        },
+      })),
+    };
+  });
+  return { challenges };
 }
 
-// Submit an answer to a challenge
-export async function POST(request: NextRequest) {
-  try {
-    // Parse request body
-    const body = await request.json();
-    const { challengeId, optionId, userId = 'anonymous' } = body;
-    
-    if (!challengeId || !optionId) {
-      return NextResponse.json(
-        { error: 'Challenge ID and option ID are required' },
-        { status: 400 }
-      );
-    }
+export async function GET(request: NextRequest) {
+  const searchParams: Record<string, string> = {};
+  const category = request.nextUrl.searchParams.get('category');
+  const locale = request.nextUrl.searchParams.get('locale');
+  if (category) searchParams.category = category;
+  if (locale) searchParams.locale = locale;
 
-    // Get session if available, otherwise use the provided userId
-    const session = await getServerSession(authOptions);
-    const userIdToUse = session?.user?.id || userId;
-    
-    // Record the challenge progress
-    const result = await recordChallengeProgress(
-      userIdToUse,
-      challengeId,
-      optionId
-    );
-    
-    return NextResponse.json(result);
-  } catch (error) {
-    console.error('Error submitting challenge answer:', error);
-    return NextResponse.json(
-      { error: 'Failed to submit answer' },
-      { status: 500 }
-    );
-  }
+  return proxyJson(
+    { method: 'GET', path: '/api/challenges', searchParams },
+    transformChallenges,
+  );
+}
+
+export async function POST(request: NextRequest) {
+  const body = await request.json();
+  return proxyJson(
+    { method: 'POST', path: '/api/challenges', body: camelToSnakeKeys(body) },
+    (data) => snakeToCamelKeys(data),
+  );
 }

@@ -1,5 +1,4 @@
 import type { NextAuthOptions } from "next-auth";
-import { SupabaseAdapter } from "./supabaseAdapter";
 import GoogleProvider from "next-auth/providers/google";
 
 // Extend the next-auth Session type to include user.id
@@ -21,9 +20,10 @@ export const authOptions: NextAuthOptions = {
       clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
     }),
   ],
-  adapter: SupabaseAdapter(),
+  // No database adapter needed — JWT sessions are stateless.
+  // User persistence is handled by the Rust backend service.
   session: {
-    strategy: "jwt",  // Changed from "database" to "jwt"
+    strategy: "jwt",
     maxAge: 30 * 24 * 60 * 60, // 30 days
   },
   cookies: {

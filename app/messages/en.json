@@ -208,6 +208,76 @@
       "hourAgo": "hour ago"
     }
   },
+  "dashboard": {
+    "eyebrow": "Mission control",
+    "explorer": "Explorer",
+    "greeting": "Welcome back, {name}",
+    "intro": "Your digital instincts get stronger with every scenario. Review your signal, choose a threat, and keep building real-world cyber resilience.",
+    "continueTraining": "Continue training",
+    "viewProfile": "View full profile",
+    "scoreLabel": "Ethical score",
+    "stats": {
+      "label": "Learning overview",
+      "completed": "Missions completed",
+      "completion": "Overall progress",
+      "accuracy": "Decision accuracy",
+      "streak": "Current streak",
+      "days": "days"
+    },
+    "missions": {
+      "eyebrow": "Threat map",
+      "title": "Choose your next mission",
+      "description": "Train across all four threat zones. Each choice sharpens the instincts you use online.",
+      "progress": "{completed}/{total} complete",
+      "accuracy": "accuracy"
+    },
+    "categories": {
+      "deepfakes": {
+        "title": "Deepfakes",
+        "description": "Spot synthetic media and manipulated identities."
+      },
+      "disinformation": {
+        "title": "Disinformation",
+        "description": "Question sources, claims, and viral narratives."
+      },
+      "cyberbullying": {
+        "title": "Cyberbullying",
+        "description": "Respond safely to harassment and digital pressure."
+      },
+      "catfishing": {
+        "title": "Catfishing",
+        "description": "Recognize false identities and relationship red flags."
+      }
+    },
+    "focus": {
+      "eyebrow": "Recommended next",
+      "title": "Sharpen your weakest signal",
+      "description": "A focused practice round here will have the biggest impact on your overall awareness.",
+      "action": "Practice this area",
+      "allClear": "No weak signal detected",
+      "allClearDescription": "Your performance is balanced. Pick any mission to keep your momentum going."
+    },
+    "badge": {
+      "title": "Latest achievement",
+      "count": "badges",
+      "earned": "A new milestone added to your field record.",
+      "empty": "Complete your first mission to unlock a field badge."
+    },
+    "momentum": {
+      "eyebrow": "Recent signal",
+      "title": "Your learning momentum",
+      "description": "Challenges completed across your latest active days.",
+      "fullReport": "Open full report",
+      "daySummary": "{count} challenges completed with a {score}% score",
+      "empty": "Your signal is waiting",
+      "emptyDescription": "Complete a mission and your activity will appear here."
+    },
+    "error": {
+      "title": "Your field data is temporarily offline",
+      "description": "We could not load your learning progress. Your missions are safe, and you can try the connection again now.",
+      "retry": "Retry connection"
+    }
+  },
   "profile": {
     "title": "Welcome back, {name}!",
     "subtitle": "Track your cybersecurity learning progress and achievements",

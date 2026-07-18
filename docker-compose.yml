@@ -11,8 +11,12 @@ services:
     environment:
       - NODE_ENV=development
       - OLLAMA_HOST=http://ai-service:11434
+      - BACKEND_API_URL=http://backend-service:8080
+      - ZCLAW_WS_URL=ws://zeroclaw-service:8081
     depends_on:
       - ai-service
+      - backend-service
+      - zeroclaw-service
     networks:
       - cyber-compass-network
     deploy:
@@ -44,8 +48,62 @@ services:
               capabilities: [gpu]
     environment:
       - NVIDIA_VISIBLE_DEVICES=all
-    # The ollama container runs "ollama serve" by default
-    # We'll need to create the model separately after the container is running
+
+  backend-service:
+    build:
+      context: ./backend-service
+      dockerfile: Dockerfile
+    ports:
+      - "8080:8080"
+    environment:
+      - DATABASE_URL=postgresql://postgres:postgres@supabase-db:5432/postgres
+      - JWT_SECRET=${JWT_SECRET:-change-me-in-production}
+      - RUST_LOG=info
+    depends_on:
+      - supabase-db
+    networks:
+      - cyber-compass-network
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 1G
+
+  zeroclaw-service:
+    build:
+      context: ./ai-service
+      dockerfile: Dockerfile
+    ports:
+      - "8081:8081"
+    environment:
+      - ZCLAW_HOST=0.0.0.0
+      - ZCLAW_PORT=8081
+      - OLLAMA_HOST=http://ai-service:11434
+      - OLLAMA_MODEL=cyber-compass:latest
+      - GEMINI_API_KEY=${GOOGLE_GEMINI_API_KEY}
+      - GEMINI_MODEL=${GEMINI_MODEL:-gemini-2.0-flash}
+      - LLM_PROVIDER=${LLM_PROVIDER:-gemini}
+      - RUST_LOG=info
+    depends_on:
+      - ai-service
+    networks:
+      - cyber-compass-network
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 2G
+
+  supabase-db:
+    image: supabase/postgres:15.6.1
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_PASSWORD=postgres
+    volumes:
+      - supabase-data:/var/lib/postgresql/data
+    networks:
+      - cyber-compass-network
 
 networks:
   cyber-compass-network:
@@ -53,3 +111,4 @@ networks:
 
 volumes:
   ollama-data:
+  supabase-data:

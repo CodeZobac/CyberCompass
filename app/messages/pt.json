@@ -204,6 +204,76 @@
       "hourAgo": "hora"
     }
   },
+  "dashboard": {
+    "eyebrow": "Centro de missão",
+    "explorer": "Explorador",
+    "greeting": "Bem-vindo de volta, {name}",
+    "intro": "Os seus instintos digitais ficam mais fortes a cada cenário. Reveja o seu sinal, escolha uma ameaça e continue a desenvolver resiliência cibernética real.",
+    "continueTraining": "Continuar treino",
+    "viewProfile": "Ver perfil completo",
+    "scoreLabel": "Pontuação ética",
+    "stats": {
+      "label": "Visão geral da aprendizagem",
+      "completed": "Missões concluídas",
+      "completion": "Progresso geral",
+      "accuracy": "Precisão das decisões",
+      "streak": "Sequência atual",
+      "days": "dias"
+    },
+    "missions": {
+      "eyebrow": "Mapa de ameaças",
+      "title": "Escolha a próxima missão",
+      "description": "Treine nas quatro zonas de ameaça. Cada escolha melhora os instintos que utiliza online.",
+      "progress": "{completed}/{total} concluídos",
+      "accuracy": "precisão"
+    },
+    "categories": {
+      "deepfakes": {
+        "title": "Deepfakes",
+        "description": "Detete conteúdos sintéticos e identidades manipuladas."
+      },
+      "disinformation": {
+        "title": "Desinformação",
+        "description": "Questione fontes, alegações e narrativas virais."
+      },
+      "cyberbullying": {
+        "title": "Cyberbullying",
+        "description": "Responda em segurança ao assédio e à pressão digital."
+      },
+      "catfishing": {
+        "title": "Catfishing",
+        "description": "Reconheça identidades falsas e sinais de alerta em relações."
+      }
+    },
+    "focus": {
+      "eyebrow": "Próxima recomendação",
+      "title": "Reforce o seu sinal mais fraco",
+      "description": "Uma ronda de prática focada aqui terá o maior impacto na sua consciência geral.",
+      "action": "Praticar esta área",
+      "allClear": "Nenhum sinal fraco detetado",
+      "allClearDescription": "O seu desempenho está equilibrado. Escolha qualquer missão para manter o ritmo."
+    },
+    "badge": {
+      "title": "Conquista mais recente",
+      "count": "distintivos",
+      "earned": "Um novo marco foi adicionado ao seu registo.",
+      "empty": "Conclua a primeira missão para desbloquear um distintivo."
+    },
+    "momentum": {
+      "eyebrow": "Sinal recente",
+      "title": "O seu ritmo de aprendizagem",
+      "description": "Desafios concluídos nos seus últimos dias ativos.",
+      "fullReport": "Abrir relatório completo",
+      "daySummary": "{count} desafios concluídos com uma pontuação de {score}%",
+      "empty": "O seu sinal está à espera",
+      "emptyDescription": "Conclua uma missão e a sua atividade aparecerá aqui."
+    },
+    "error": {
+      "title": "Os seus dados estão temporariamente offline",
+      "description": "Não foi possível carregar o seu progresso. As suas missões estão seguras e pode tentar ligar novamente agora.",
+      "retry": "Tentar novamente"
+    }
+  },
   "profile": {
     "title": "Bem-vindo de volta, {name}!",
     "subtitle": "Acompanhe o seu progresso de aprendizagem em cibersegurança e conquistas",

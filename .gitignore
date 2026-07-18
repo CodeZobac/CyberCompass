@@ -42,4 +42,12 @@ next-env.d.ts
 
 # MCP launcher scripts (use template instead)
 start-mcp-*.sh
-!start-mcp-*.sh.template
+!.start-mcp-*.sh.template
+
+# Rust build artifacts
+**/target/
+
+# SQLx metadata
+.sqlx/
+**/.sqlx/
+*.sqlx
