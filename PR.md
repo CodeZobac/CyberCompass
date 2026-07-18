@@ -2,67 +2,74 @@
 
 ## 📝 Description
 
-This Pull Request delivers a fully decoupled service-oriented architecture for the **Cyber Compass** platform, migrating the monolithic Next.js backend and AI capabilities into dedicated microservices located inside the `backend/` directory.
+This Pull Request delivers a fully decoupled service-oriented architecture for the **Cyber Compass** platform, migrating database communication and AI evaluation workloads from the Next.js monolith into dedicated microservices located inside the `backend/` directory.
 
-Additionally, this PR resolves **50 compilation errors and 8 compiler warnings** in the database service, and fixes **all 11 security vulnerabilities** in the Next.js frontend dependencies.
+In addition to the service migration, this PR includes:
+- **Migration `003_users_id_to_text.sql`** to support text-based user identifiers (e.g. Clerk/Supabase Auth) across all database handlers and Next.js proxy endpoints.
+- **SQLx Build Fix**: Added `.sqlx` directory rules to `.gitignore` and untracked pre-generated query cache files that caused build failures across local and CI environments.
+- **Next.js API Layer Refactoring**: Built a unified `backendProxy.ts` helper to transparently forward Next.js API route requests directly to the Rust Database Microservice.
+- **Frontend & UI Component Decoupling**: Updated real-time progress hooks, analytics, achievements, authentication helpers, localized strings (`en.json`/`pt.json`), and UI components (`Dashboard.tsx`, `AIFeedback.tsx`).
+- **Security Audit Cleanup**: Upgraded `next-auth` to `v4.24.11` and enforced dependency overrides, eliminating all security vulnerabilities (`0 vulnerabilities`).
 
 ---
 
 ## 🏗️ Architecture Overview
 
-The system is now decoupled into three primary tiers:
-1. **Frontend App (Next.js)**: Responsible purely for UI rendering, routing, internationalization (`next-intl`), and client-side state.
-2. **Database Microservice (`backend/database-service`)**: Built with **Rust, Axum, and SQLx** to handle secure database communication, session verification, and content queries.
-3. **AI Microservice (`backend/ai-service`)**: Powered by **ZeroClaw**, using **WebSockets** for real-time bidirectional streaming of AI psychologist evaluations.
+The platform is now organized into three decoupled tiers:
+
+1. **Frontend App (Next.js 15 / React 19)**
+   - Responsible for UI rendering, Next.js page routing, internationalization (`next-intl`), and client state.
+   - API endpoints act as thin proxies forwarding incoming requests to the Rust database microservice.
+2. **Database Microservice (`backend/database-service`)**
+   - Built with **Rust, Axum, and SQLx**.
+   - Handles database operations, admin management, progress tracking, analytics, and user profile management.
+3. **AI Microservice (`backend/ai-service`)**
+   - Powered by **ZeroClaw** using **WebSockets** for real-time streaming of AI evaluations and feedback.
 
 ---
 
-## 🛠️ Key Changes
+## 🛠️ Detailed Key Changes
 
-### 1. Database Schema and Migrations
-* Added migration `002_add_not_null_constraints.sql` to enforce `NOT NULL` constraints on columns with defaults (e.g., `created_at`, `updated_at`, `is_completed`) across all tables.
-* This aligns the PostgreSQL database schema with Rust struct models, removing unwanted `Option<T>` wrappers and resolving SQLx compile-time query type mismatches.
+### 1. Database Schema & Migrations
+- **`002_add_not_null_constraints.sql`**: Enforces `NOT NULL` constraints on timestamp and status columns to match Rust struct definitions.
+- **`003_users_id_to_text.sql`**: Converts `users.id` column type from `UUID` to `TEXT`, enabling compatibility with text-based user identifiers across all endpoints and models.
 
-### 2. Backend Compilation Resolutions
-* **Lifetime Mismatches (E0195)**: Added `#[async_trait]` to `FromRequestParts<S> for Auth` in `middleware/mod.rs` to match the trait bounds of `axum-core 0.4.5`.
-* **Trait Scope Fixes (E0599)**: Added `use axum::response::IntoResponse;` in `analytics.rs` so `.into_response()` resolves correctly.
-* **SQLx Offline Cache**: Ran `cargo sqlx prepare` to generate the `.sqlx/` query cache so the database service compiles completely offline.
-* **Type and Iterator Adjustments**:
-  * Fixed options list type coercion in `admin.rs`.
-  - Updated `option_is_correct` from `Option<bool>` to `bool` in `analytics.rs`.
-  - Wrapped progress joins in `Some()` and iterated `body.items` by reference in `progress.rs` to avoid borrow checker errors.
-* **Compiler Warning Cleanup**: Removed unused imports, wildcard imports, and unused modules in `challenges.rs`, `models/mod.rs`, and `main.rs`.
+### 2. Rust Database Service (`backend/database-service`)
+- **Handlers Updated**: Refactored `admin.rs`, `analytics.rs`, `challenges.rs`, `profile.rs`, and `progress.rs` to handle string user IDs and simplified request body deserialization.
+- **Auth Middleware**: Configured `Auth` extractor with `#[async_trait]` compatibility for `axum-core 0.4.5`.
+- **Warning & Type Fixes**: Resolved all compilation warnings, unused imports, and lifetime parameter mismatches.
 
-### 3. Frontend & Container Orchestration
-* **WebSocket Integration**: Added a custom `useAIFeedback` hook in `app/lib/hooks/useAIFeedback.ts` to connect to ZeroClaw and process streaming `feedback_chunk` and `error` events.
-* **Docker Compose**: Configured `docker-compose.yml` to orchestrate:
-  - `web` (Next.js frontend)
-  - `backend-service` (Rust database API)
-  - `zeroclaw-service` (ZeroClaw AI WebSocket server)
-  - `supabase-db` (Supabase Postgres local instance)
+### 3. Next.js API Routes & Proxy Client (`app/`)
+- **Backend Proxy Client**: Added `app/lib/backendProxy.ts` to centralize headers, error propagation, and HTTP forwarding to the Rust database service.
+- **API Route Migration**: Updated `api/admin/*`, `api/challenges/*`, `api/profile/*`, `api/progress/*`, and `api/questions/*` to route requests via the backend proxy.
+- **Deprecated Endpoint Cleanup**: Removed monolithic `app/app/api/ai-feedback/route.ts` (replaced by direct ZeroClaw WebSocket connection).
 
-### 4. Dependency Security Audit & Resolution
-* Upgraded `next-auth` to `^4.24.11` to replace the insecure legacy `v3.29.10` installation, fixing its direct vulnerabilities and resolving peer conflicts with React 19 / Next.js 15.
-* Set dependency `overrides` in `package.json` to force patched versions of vulnerable transitive dependencies:
-  * `jose` (resource exhaustion JWE flaw)
-  * `jsonwebtoken` (token forgeability / RSA-to-HMAC flaws)
-  * `nodemailer` (SMTP command injection, DoS, list-header flaws)
-  * `postcss` (XSS via unescaped style tags)
-  * `typeorm` (SQL injection flaws)
-  * `uuid` (out-of-bounds bounds checks)
-  * `xml2js` (prototype pollution)
-* **Status**: `npm audit` now reports **0 vulnerabilities**.
+### 4. Frontend UI & Hooks Integration
+- **`Dashboard.tsx` & `AIFeedback.tsx`**: Refactored UI components to consume streamable AI WebSocket events and microservice-backed API endpoints.
+- **Hooks & Auth**: Updated `useRealtimeProgress`, `useAchievements`, `useProfileAnalytics`, `challenges.ts`, and `auth.ts`.
+- **Localization**: Added missing translation keys to `en.json` and `pt.json`.
 
-### 5. Documentation & Serena Memories
-* Updated `migration_plan.md` to reflect the completed status.
-* Updated Serena memories `project/tech_stack` and `project/suggested_commands` to include the decoupled Rust stack details.
+### 5. Build, Git & DevOps Enhancements
+- **`.gitignore` & `.sqlx` Fix**: Added `.sqlx/` rules to `.gitignore` and untracked cached queries to fix environment compilation failures.
+- **Makefiles**: Updated root [`Makefile`](file:///home/cabozzz/dev/CyberCompass/Makefile) and [`backend/Makefile`](file:///home/cabozzz/dev/CyberCompass/backend/Makefile) with clean targets for running database microservice, AI microservice, and frontend concurrently.
+- **Container Orchestration**: Updated `docker-compose.yml` for unified microservice execution.
 
 ---
 
-## 🚦 Verification and Testing
+## 🛡️ Security Audit & Vulnerability Fixes
 
-* **`backend/database-service`**: `cargo check` succeeds with `0` errors.
-* **`backend/ai-service`**: `cargo check` succeeds with `0` errors.
-* **SQLx Cache**: Verified query schemas against Supabase DB successfully using `cargo sqlx prepare`.
-* **Frontend App**: `npx tsc --noEmit` checks types with `0` errors, and `npm audit` reports `0` security vulnerabilities.
+- Upgraded `next-auth` to `^4.24.11` (resolving peer conflicts with React 19 / Next.js 15).
+- Enforced strict dependency overrides in `package.json` for `jose`, `jsonwebtoken`, `nodemailer`, `postcss`, `typeorm`, `uuid`, and `xml2js`.
+- **Status**: `npm audit` reports **0 vulnerabilities**.
 
+---
+
+## 🚦 Verification and Status
+
+| Component | Status | Command / Test |
+| :--- | :--- | :--- |
+| **`backend/database-service`** | ✅ Passed (0 errors) | `cargo check` |
+| **`backend/ai-service`** | ✅ Passed (0 errors) | `cargo check` |
+| **Next.js Frontend Type Check** | ✅ Passed (0 errors) | `npx tsc --noEmit` |
+| **Security Audit** | ✅ Passed (0 vulnerabilities) | `npm audit` |
+| **Git Working Tree** | ✅ Clean | `git status` |
