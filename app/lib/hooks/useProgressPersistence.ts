@@ -103,8 +103,8 @@ async function submitAnonymousProgress(
 }
 
 // Get progress for authenticated user
-async function getAuthenticatedProgress(userId: string): Promise<ProgressData[]> {
-  const response = await fetch(`/api/progress?userId=${userId}`);
+async function getAuthenticatedProgress(): Promise<ProgressData[]> {
+  const response = await fetch('/api/progress');
   if (!response.ok) {
     throw new Error('Failed to fetch authenticated progress');
   }
@@ -137,7 +137,7 @@ export function useProgressPersistence() {
       ? progressQueryKeys.user(userId)
       : progressQueryKeys.anonymous(sessionId),
     queryFn: () => userId 
-      ? getAuthenticatedProgress(userId)
+      ? getAuthenticatedProgress()
       : getAnonymousProgress(sessionId),
     staleTime: 1000 * 60 * 5, // 5 minutes
     gcTime: 1000 * 60 * 30, // 30 minutes

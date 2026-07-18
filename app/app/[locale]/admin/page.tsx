@@ -4,40 +4,40 @@ import { authOptions } from '../../../lib/auth';
 import { redirect } from 'next/navigation';
 import { Card } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
-import { supabase } from '../../../lib/supabase.js';
 import Header from '../../components/Header';
 
 // Force dynamic rendering to avoid build-time execution
 export const dynamic = 'force-dynamic';
 
-// Check admin status by querying the Supabase admin_users table
+// Check admin status by calling the Rust backend via the Next.js API proxy
 async function checkAdminStatus(userId: string) {
   try {
     console.log(`Checking admin status for user: ${userId}`);
-    
-    // Query the admin_users table to check if user is an admin
-    const { data: adminUser, error } = await supabase
-      .from('admin_users')
-      .select('is_root_admin, can_manage_admins')
-      .eq('user_id', userId)
-      .single();
 
-    if (error || !adminUser) {
-      console.log('User is not an admin:', error?.message);
+    const baseUrl = process.env.NEXTAUTH_URL || 'http://localhost:3000';
+    const res = await fetch(`${baseUrl}/api/admin/check`, {
+      // Forward the internal request; auth token is attached by proxyJson
+      cache: 'no-store',
+    });
+
+    if (!res.ok) {
+      console.log('User is not an admin, status:', res.status);
       return { isAdmin: false, isRootAdmin: false };
     }
 
-    console.log('Admin status found:', adminUser);
-    return { 
-      isAdmin: true, 
-      isRootAdmin: adminUser.is_root_admin,
-      canManageAdmins: adminUser.can_manage_admins
+    const data = await res.json();
+    console.log('Admin status found:', data);
+    return {
+      isAdmin: !!data.isAdmin,
+      isRootAdmin: !!data.isRootAdmin,
+      canManageAdmins: !!data.canManageAdmins,
     };
   } catch (error) {
     console.error('Error checking admin status:', error);
     return { isAdmin: false, isRootAdmin: false };
   }
 }
+
 
 export default async function AdminDashboard({
   params

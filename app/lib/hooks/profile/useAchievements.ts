@@ -3,8 +3,8 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UserAchievement } from '@lib/types';
 
-async function fetchAchievements(userId: string): Promise<UserAchievement[]> {
-  const response = await fetch(`/api/profile/achievements?userId=${userId}`);
+async function fetchAchievements(): Promise<UserAchievement[]> {
+  const response = await fetch('/api/profile/achievements');
   
   if (!response.ok) {
     throw new Error('Failed to fetch achievements');
@@ -37,7 +37,7 @@ async function createAchievement(achievement: {
 export function useAchievements(userId: string) {
   return useQuery({
     queryKey: ['profile', 'achievements', userId],
-    queryFn: () => fetchAchievements(userId),
+    queryFn: () => fetchAchievements(),
     staleTime: 10 * 60 * 1000, // 10 minutes
   });
 }

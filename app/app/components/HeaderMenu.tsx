@@ -74,7 +74,7 @@ export function HeaderMenu() {
         </Menu.Header>
 
         <Menu.Section>
-          <Menu.Item onAction={() => handleNavigation('#dashboard')}>
+          <Menu.Item onAction={() => handleNavigation('/')}>
             <IconDashboard />
             <Menu.Label>My Quests</Menu.Label>
           </Menu.Item>

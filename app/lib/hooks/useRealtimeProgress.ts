@@ -1,263 +1,71 @@
 'use client';
 
+/**
+ * NOTE: Supabase realtime has been removed from this project.
+ * Progress updates are now driven by React Query invalidation after mutations.
+ * Cross-tab sync is preserved via the BroadcastChannel API.
+ *
+ * TODO: If server-sent real-time push is needed in the future, connect to the
+ * Rust backend's WebSocket or SSE endpoint.
+ */
+
 import { useEffect, useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useSession } from 'next-auth/react';
-import { createClient } from '@supabase/supabase-js';
 import { progressQueryKeys } from '@lib/react-query';
 
-// Initialize Supabase client
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-);
-
-interface ProgressUpdate {
-  id: string;
-  user_id: string;
-  challenge_id: string;
-  is_completed: boolean;
-  selected_option_id?: string;
-  completed_at?: string;
-  sync_status: string;
-  eventType: 'INSERT' | 'UPDATE' | 'DELETE';
-}
-
-interface PresenceUpdate {
-  user_id: string;
-  challenge_id: string;
-  last_seen: string;
-  device_info?: any;
-}
-
+// ---------------------------------------------------------------------------
+// useRealtimeProgress
+// Subscribes to cross-tab progress broadcasts.  No-op when BroadcastChannel
+// is unavailable (SSR, older browsers).
+// ---------------------------------------------------------------------------
 export function useRealtimeProgress() {
   const queryClient = useQueryClient();
-  const { data: session } = useSession();
-  const userId = session?.user?.id;
 
-  // Handle progress updates
-  const handleProgressUpdate = useCallback((payload: any) => {
-    const update: ProgressUpdate = {
-      ...payload.new,
-      eventType: payload.eventType,
-    };
-
-    // Invalidate affected queries
-    if (update.user_id) {
-      queryClient.invalidateQueries({ 
-        queryKey: progressQueryKeys.user(update.user_id) 
-      });
-      
-      // Invalidate specific challenge progress
-      queryClient.invalidateQueries({ 
-        queryKey: progressQueryKeys.challenge(update.user_id, update.challenge_id) 
-      });
-    }
-
-    // Show real-time notification
-    showProgressNotification(update);
-
-    // Broadcast to other tabs
-    if (typeof window !== 'undefined' && window.BroadcastChannel) {
-      const channel = new BroadcastChannel('cybercompass-realtime');
-      channel.postMessage({
-        type: 'PROGRESS_UPDATE',
-        payload: update,
-        timestamp: Date.now(),
-      });
-    }
-  }, [queryClient]);
-
-  // Handle presence updates
-  const handlePresenceUpdate = useCallback((payload: any) => {
-    const update: PresenceUpdate = payload.new;
-
-    // Update presence queries
-    if (update.user_id) {
-      queryClient.invalidateQueries({ 
-        queryKey: progressQueryKeys.presence(update.user_id) 
-      });
-    }
-
-    // Show presence notification
-    showPresenceNotification(update);
-  }, [queryClient]);
-
-  // Set up real-time subscriptions
   useEffect(() => {
-    if (!userId) return;
+    if (typeof window === 'undefined' || !window.BroadcastChannel) return;
 
-    // Subscribe to user's own progress changes
-    const progressChannel = supabase
-      .channel(`user_progress:${userId}`)
-      .on('postgres_changes', {
-        event: '*',
-        schema: 'public',
-        table: 'user_challenge_progress',
-        filter: `user_id=eq.${userId}`,
-      }, handleProgressUpdate)
-      .subscribe();
+    const channel = new BroadcastChannel('cybercompass-realtime');
 
-    // Subscribe to presence updates for collaborative features
-    const presenceChannel = supabase
-      .channel(`user_presence:${userId}`)
-      .on('postgres_changes', {
-        event: '*',
-        schema: 'public',
-        table: 'user_presence',
-        filter: `user_id=eq.${userId}`,
-      }, handlePresenceUpdate)
-      .subscribe();
+    channel.onmessage = (event) => {
+      const { type, payload } = event.data ?? {};
 
-    // Update user presence
-    updateUserPresence(userId);
-
-    // Set up presence heartbeat
-    const presenceInterval = setInterval(() => {
-      updateUserPresence(userId);
-    }, 30000); // Update every 30 seconds
+      if (type === 'PROGRESS_UPDATE' && payload?.user_id) {
+        queryClient.invalidateQueries({
+          queryKey: progressQueryKeys.user(payload.user_id),
+        });
+        if (payload.challenge_id) {
+          queryClient.invalidateQueries({
+            queryKey: progressQueryKeys.challenge(payload.user_id, payload.challenge_id),
+          });
+        }
+      }
+    };
 
     return () => {
-      supabase.removeChannel(progressChannel);
-      supabase.removeChannel(presenceChannel);
-      clearInterval(presenceInterval);
+      channel.close();
     };
-  }, [userId, handleProgressUpdate, handlePresenceUpdate]);
+  }, [queryClient]);
 
   return {
-    isConnected: supabase.realtime.isConnected(),
+    // Always report as "connected" — there is no persistent socket anymore.
+    isConnected: true,
   };
 }
 
-// Update user presence
-async function updateUserPresence(userId: string) {
-  try {
-    const deviceInfo = {
-      userAgent: typeof window !== 'undefined' ? navigator.userAgent : '',
-      timestamp: Date.now(),
-      url: typeof window !== 'undefined' ? window.location.href : '',
-    };
-
-    await supabase
-      .from('user_presence')
-      .upsert({
-        user_id: userId,
-        last_seen: new Date().toISOString(),
-        device_info: deviceInfo,
-      }, {
-        onConflict: 'user_id',
-      });
-  } catch (error) {
-    console.error('Error updating presence:', error);
-  }
-}
-
-// Show progress notification
-function showProgressNotification(update: ProgressUpdate) {
-  // Only show notifications for other users or cross-device updates
-  if (typeof window !== 'undefined' && update.eventType === 'UPDATE') {
-    console.log('Progress updated:', {
-      challengeId: update.challenge_id,
-      completed: update.is_completed,
-      syncStatus: update.sync_status,
-    });
-
-    // Could integrate with a toast notification system here
-    // toast.success(`Challenge progress synced from another device`);
-  }
-}
-
-// Show presence notification
-function showPresenceNotification(update: PresenceUpdate) {
-  console.log('User presence updated:', {
-    userId: update.user_id,
-    challengeId: update.challenge_id,
-    lastSeen: update.last_seen,
-  });
-}
-
-// Hook for collaborative progress features
-export function useCollaborativeProgress(challengeId?: string) {
-  const queryClient = useQueryClient();
-
-  // Get active users for a challenge
-  const getActiveUsers = useCallback(async (challenge_id: string) => {
-    try {
-      const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000).toISOString();
-      
-      const { data, error } = await supabase
-        .from('user_presence')
-        .select(`
-          user_id,
-          last_seen,
-          device_info,
-          users (
-            name,
-            email,
-            image
-          )
-        `)
-        .eq('challenge_id', challenge_id)
-        .gte('last_seen', fiveMinutesAgo);
-
-      if (error) throw error;
-      return data || [];
-    } catch (error) {
-      console.error('Error fetching active users:', error);
-      return [];
-    }
+// ---------------------------------------------------------------------------
+// useCollaborativeProgress
+// Placeholder — collaborative presence features require a WebSocket/SSE
+// backend endpoint to replace Supabase realtime. Returns no-op helpers.
+// ---------------------------------------------------------------------------
+export function useCollaborativeProgress(_challengeId?: string) {
+  const getActiveUsers = useCallback(async (_challenge_id: string) => {
+    // TODO: fetch from Rust backend presence endpoint once implemented
+    return [];
   }, []);
 
-  // Track user activity on challenge
-  const trackChallengeActivity = useCallback(async (challenge_id: string) => {
-    const { data: session } = await supabase.auth.getSession();
-    if (!session?.session?.user?.id) return;
-
-    try {
-      await supabase
-        .from('user_presence')
-        .upsert({
-          user_id: session.session.user.id,
-          challenge_id: challenge_id,
-          last_seen: new Date().toISOString(),
-          device_info: {
-            userAgent: navigator.userAgent,
-            timestamp: Date.now(),
-          },
-        }, {
-          onConflict: 'user_id,challenge_id',
-        });
-    } catch (error) {
-      console.error('Error tracking challenge activity:', error);
-    }
+  const trackChallengeActivity = useCallback(async (_challenge_id: string) => {
+    // TODO: send presence heartbeat to Rust backend once implemented
   }, []);
-
-  // Set up challenge-specific real-time subscriptions
-  useEffect(() => {
-    if (!challengeId) return;
-
-    const channel = supabase
-      .channel(`challenge_activity:${challengeId}`)
-      .on('postgres_changes', {
-        event: '*',
-        schema: 'public',
-        table: 'user_presence',
-        filter: `challenge_id=eq.${challengeId}`,
-      }, (payload) => {
-        // Invalidate active users query
-        queryClient.invalidateQueries({ 
-          queryKey: ['active_users', challengeId] 
-        });
-      })
-      .subscribe();
-
-    // Track initial activity
-    trackChallengeActivity(challengeId);
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [challengeId, queryClient, trackChallengeActivity]);
 
   return {
     getActiveUsers,
@@ -265,35 +73,34 @@ export function useCollaborativeProgress(challengeId?: string) {
   };
 }
 
-// Hook for listening to cross-tab real-time updates
+// ---------------------------------------------------------------------------
+// useRealtimeBroadcast
+// Listens for cross-tab messages and invalidates React Query cache.
+// ---------------------------------------------------------------------------
 export function useRealtimeBroadcast() {
   const queryClient = useQueryClient();
 
   useEffect(() => {
-    if (typeof window !== 'undefined' && window.BroadcastChannel) {
-      const channel = new BroadcastChannel('cybercompass-realtime');
-      
-      channel.onmessage = (event) => {
-        const { type, payload } = event.data;
-        
-        switch (type) {
-          case 'PROGRESS_UPDATE':
-            // Invalidate relevant queries
-            queryClient.invalidateQueries({ 
-              queryKey: progressQueryKeys.all 
-            });
-            break;
-          
-          case 'SYNC_STATUS_CHANGE':
-            // Handle sync status changes
-            console.log('Sync status changed:', payload);
-            break;
-        }
-      };
+    if (typeof window === 'undefined' || !window.BroadcastChannel) return;
 
-      return () => {
-        channel.close();
-      };
-    }
+    const channel = new BroadcastChannel('cybercompass-realtime');
+
+    channel.onmessage = (event) => {
+      const { type, payload } = event.data ?? {};
+
+      switch (type) {
+        case 'PROGRESS_UPDATE':
+          queryClient.invalidateQueries({ queryKey: progressQueryKeys.all });
+          break;
+
+        case 'SYNC_STATUS_CHANGE':
+          console.log('Sync status changed:', payload);
+          break;
+      }
+    };
+
+    return () => {
+      channel.close();
+    };
   }, [queryClient]);
 }
