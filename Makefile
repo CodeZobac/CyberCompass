@@ -1,4 +1,4 @@
-.PHONY: start stop build logs clean init all setup_docker setup_nvidia
+.PHONY: start stop build logs clean init all setup_docker setup_nvidia backend-run backend-run-db backend-run-ai backend-build backend-clean backend-test
 
 all: start
 
@@ -67,3 +67,22 @@ clean:
 
 # Restart services
 restart: stop start
+
+# Run backend services locally (database-service and ai-service)
+backend-run:
+	$(MAKE) -C backend run
+
+backend-run-db:
+	$(MAKE) -C backend run-db
+
+backend-run-ai:
+	$(MAKE) -C backend run-ai
+
+backend-build:
+	$(MAKE) -C backend build
+
+backend-clean:
+	$(MAKE) -C backend clean
+
+backend-test:
+	$(MAKE) -C backend test
