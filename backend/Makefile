@@ -15,7 +15,7 @@ run-db:
 # Run the ai-service (ZeroClaw AI Microservice)
 run-ai:
 	@echo "Starting ai-service..."
-	cd ai-service && cargo run
+	cd ai-service && RUST_LOG=$${RUST_LOG:-zeroclaw_service=debug,tower_http=debug,info} cargo run
 
 # Build both services
 build: build-db build-ai
