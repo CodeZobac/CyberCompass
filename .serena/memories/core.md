@@ -27,3 +27,4 @@ For detailed guides, consult the following memories:
 - **Suggested Commands & Workflows**: `mem:project/suggested_commands`
 - **Codebase Conventions & Design Patterns**: `mem:project/conventions`
 - **Verification & Task Completion**: `mem:project/task_completion`
+- **Mandatory AI observability architecture, Langfuse integration, privacy and provider usage**: `mem:architecture/ai_observability`

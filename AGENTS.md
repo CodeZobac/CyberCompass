@@ -37,6 +37,7 @@ Use `docker compose up --build` for the containerized stack. The AI WebSocket li
 - Preserve locale-aware routing under `app/app/[locale]/`.
 - Normalize browser WebSocket URLs before connecting and keep simulation sockets open until the page leaves or the session explicitly ends.
 - WebSocket protocol changes must update both Rust event payloads and TypeScript event unions.
+- Every new AI feature must implement the four-layer observability hierarchy: `interaction.session` as the business-event trace root, `orchestration.flow` for agent/workflow decisions, `operation.unit` for meaningful deterministic or tool work, and `model.inference` for every model invocation. Group multi-turn traces with the business session ID, propagate relevant Langfuse context to child spans, capture provider token usage when available, and redact/truncate untrusted content before export. Do not add low-value internal spans that cannot explain behavior or attribute cost/risk.
 - Keep LLM-provider credentials in ignored `.env` files. Document variable names with placeholders in `.env.example`; never commit secrets.
 - Treat LLM output as untrusted. Use structured prompts, validate JSON, clamp numeric values, and provide deterministic fallbacks.
 - Keep safety classification separate from role orchestration. Attribute harmful content to the correct speaker.
