@@ -52,8 +52,11 @@ pub struct CreateShareLinkResponse {
 pub struct ProfileAnalytics {
     pub total_challenges: i32,
     pub completed_challenges: i32,
+    pub total_activities: i32,
+    pub completed_simulations: i32,
     pub completion_rate: f64,
     pub average_score: f64,
+    pub average_learning_score: f64,
     pub ethical_development_score: f64,
     pub category_breakdown: Vec<CategoryBreakdown>,
     pub recent_activity: Vec<RecentActivity>,
@@ -61,6 +64,7 @@ pub struct ProfileAnalytics {
     pub weak_areas: Vec<WeakArea>,
     pub streak_data: StreakData,
     pub peer_comparison: PeerComparison,
+    pub simulation_summaries: Vec<SimulationSummary>,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -71,13 +75,28 @@ pub struct CategoryBreakdown {
     pub total: i32,
     pub accuracy: f64,
     pub average_difficulty: f64,
+    pub simulations_completed: i32,
+    pub average_simulation_score: Option<f64>,
+    pub latest_simulation_score: Option<f64>,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
 pub struct RecentActivity {
     pub date: String,
     pub challenges_completed: i32,
+    pub simulations_completed: i32,
+    pub activities_completed: i32,
     pub score: f64,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct SimulationSummary {
+    pub simulation_type: String,
+    pub completed: i32,
+    pub average_score: f64,
+    pub best_score: f64,
+    pub latest_score: f64,
+    pub latest_completed_at: String,
 }
 
 #[derive(Debug, Serialize, ToSchema)]

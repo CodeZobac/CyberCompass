@@ -2,7 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Bot, Gamepad2, HeartHandshake, LogOut, MessageCircle, Radio, Send, ShieldAlert, Users } from 'lucide-react';
 import { CalibrationReport, SimulationEvent, SimulationRole, useSimulationWebSocket } from '@lib/hooks/useSimulationWebSocket';
 
@@ -42,15 +42,18 @@ export default function CyberbullyingSimulation({ locale }: { locale: string }) 
   const endingSessionRef = useRef(false);
   const [isEnding, setIsEnding] = useState(false);
   const [resumeChecked, setResumeChecked] = useState(false);
+  const [completionSaveStatus, setCompletionSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const restoredSessionRef = useRef<string | null>(null);
+  const queryClient = useQueryClient();
 
   const createSession = useMutation({
     mutationFn: async (scenarioId: Scenario) => {
       const response = await fetch('/api/simulations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ scenarioId, locale }) });
-      if (!response.ok) return { id: crypto.randomUUID(), difficultyLevel: 1 };
+      if (!response.ok) throw new Error('The database service could not create this simulation.');
       return response.json() as Promise<{ id: string; difficultyLevel: number }>;
     },
     onSuccess: (session) => setSessionId(session.id),
+    onError: (reason) => setServiceError(reason instanceof Error ? reason.message : 'The simulation could not be created.'),
   });
 
   useEffect(() => {
@@ -79,14 +82,29 @@ export default function CyberbullyingSimulation({ locale }: { locale: string }) 
     createSession.mutate(scenario);
   }, [resumeChecked, scenario, sessionId]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages]);
-  useEffect(() => {
+  const persistCompletion = useCallback(async () => {
     if (!report || !sessionId || persistedReportRef.current === sessionId) return;
     persistedReportRef.current = sessionId;
-    fetch(`/api/simulations/${sessionId}/complete`, {
-      method: 'PUT', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ interventionCount: turn, competencyScore: report.overall_score, calibrationReport: report }),
-    }).catch(() => { persistedReportRef.current = null; });
-  }, [report, sessionId, turn]);
+    setCompletionSaveStatus('saving');
+    try {
+      const response = await fetch(`/api/simulations/${sessionId}/complete`, {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ interventionCount: turn, competencyScore: report.overall_score, calibrationReport: report }),
+      });
+      if (!response.ok) throw new Error(`Completion save failed (${response.status})`);
+      setCompletionSaveStatus('saved');
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['profile', 'analytics'] }),
+        queryClient.invalidateQueries({ queryKey: ['profile', 'achievements'] }),
+      ]);
+    } catch (reason) {
+      persistedReportRef.current = null;
+      setCompletionSaveStatus('error');
+      setServiceError(reason instanceof Error ? reason.message : 'The final report could not be saved.');
+    }
+  }, [queryClient, report, sessionId, turn]);
+
+  useEffect(() => { if (completionSaveStatus === 'idle') void persistCompletion(); }, [completionSaveStatus, persistCompletion]);
 
   useEffect(() => {
     if (!sessionId || report || !resumeChecked) return;
@@ -95,7 +113,9 @@ export default function CyberbullyingSimulation({ locale }: { locale: string }) 
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ turn, difficulty, intensity, activeRole, paused, safetyPause,
           sensitiveState: { messages, input } }),
-      }).catch(() => undefined);
+      }).then((response) => {
+        if (!response.ok) throw new Error(`Simulation state save failed (${response.status})`);
+      }).catch((reason: Error) => setServiceError(reason.message));
     }, 500);
     return () => window.clearTimeout(timer);
   }, [activeRole, difficulty, input, intensity, messages, paused, report, resumeChecked, safetyPause, sessionId, turn]);
@@ -137,7 +157,7 @@ export default function CyberbullyingSimulation({ locale }: { locale: string }) 
   }, [difficulty, intensity, messages, scenario, send, sessionId, status]);
 
   const chooseScenario = (next: Scenario) => {
-    startedSessionRef.current = null; restoredSessionRef.current = null; requestedScenarioRef.current = null; persistedReportRef.current = null; endingSessionRef.current = false; setIsEnding(false); setSessionId(null); setScenario(next); setMessages([]); setDifficulty(1); setIntensity(58); setTurn(0); setSafetyPause(null); setReport(null); setCompletionReason(''); setPaused(false); setActiveRole('attacker');
+    startedSessionRef.current = null; restoredSessionRef.current = null; requestedScenarioRef.current = null; persistedReportRef.current = null; endingSessionRef.current = false; setIsEnding(false); setCompletionSaveStatus('idle'); setSessionId(null); setScenario(next); setMessages([]); setDifficulty(1); setIntensity(58); setTurn(0); setSafetyPause(null); setReport(null); setCompletionReason(''); setPaused(false); setActiveRole('attacker');
   };
 
   const submit = (event: FormEvent) => {
@@ -186,7 +206,7 @@ export default function CyberbullyingSimulation({ locale }: { locale: string }) 
               return <div key={message.id} className={`flex gap-3 ${isUser ? 'justify-end' : ''}`}>{!isUser && <div className={`flex size-9 shrink-0 items-center justify-center border-2 border-black font-black ${meta!.color}`}>{meta!.icon}</div>}<div className={`max-w-[78%] ${isUser ? 'bg-blue-500 text-white' : 'bg-white'} border-2 border-black p-3 shadow-[3px_3px_0_0_#000]`}><div className="mb-1 font-mono text-[10px] font-black uppercase tracking-wide">{isUser ? 'You · Bystander' : meta!.label}</div><p className="text-sm font-medium leading-relaxed">{message.text}</p></div></div>;
             })}<div ref={endRef} /></div>
             <div className="border-t-4 border-black bg-blue-100 p-4">
-              {safetyPause ? <div><div className={`border-2 border-black p-3 ${safetyPause.level === 'critical' ? 'bg-red-300' : 'bg-orange-200'}`}><div className="font-mono text-xs font-black uppercase">{safetyPause.level} safety pause · {safetyPause.category.replaceAll('_', ' ')}</div><p className="mt-2 text-sm font-semibold">{safetyPause.guidance}</p></div><div className="mt-3 flex gap-2"><button onClick={() => { setSafetyPause(null); send('simulation_resume', { difficulty }); }} className="border-2 border-black bg-white px-4 py-2 text-xs font-black uppercase">Resume role-play</button><button onClick={() => { setSafetyPause(null); send('simulation_end', { reason: 'Ended after a safety pause', terminalState: safetyPause.level === 'critical' ? 'critical' : 'disengaged' }); }} className="border-2 border-black bg-black px-4 py-2 text-xs font-black uppercase text-white">End scenario</button></div></div> : report ? <div className="font-mono text-xs font-black uppercase">Scenario complete · review your calibration below</div> : isEnding ? <div className="font-mono text-xs font-black uppercase">Ending session and preparing your calibration report…</div> : <><div className="mb-3 flex items-center justify-between gap-3"><div className="flex items-center gap-2 font-mono text-xs font-black uppercase"><ShieldAlert className="size-4" /> Conversation turn — what do you say?</div><button type="button" onClick={endSession} disabled={status !== 'connected'} className="inline-flex items-center gap-1.5 border-2 border-black bg-white px-3 py-1.5 font-mono text-[10px] font-black uppercase shadow-[2px_2px_0_0_#000] hover:bg-red-100 disabled:opacity-40"><LogOut className="size-3.5" /> End session</button></div>{serviceError && <div role="alert" className="mb-3 border-2 border-black bg-red-200 p-2 font-mono text-[10px] font-bold">AI SERVICE: {serviceError}</div>}<form onSubmit={submit} className="flex gap-2"><textarea value={input} onChange={(e) => setInput(e.target.value)} disabled={!paused} maxLength={500} rows={2} placeholder="Respond to the conversation…" className="min-w-0 flex-1 resize-none border-2 border-black bg-white p-3 text-sm font-semibold outline-none focus:shadow-[3px_3px_0_0_#000] disabled:bg-gray-100" /><button disabled={!paused || !input.trim()} className="flex w-14 items-center justify-center border-2 border-black bg-black text-white shadow-[3px_3px_0_0_#ef4444] transition-transform hover:translate-x-0.5 hover:translate-y-0.5 disabled:opacity-40" aria-label="Send intervention"><Send className="size-5" /></button></form><p className="mt-2 text-xs font-medium text-gray-600">Respond naturally. Your calibration is reviewed only when the scenario ends.</p></>}
+              {safetyPause ? <div><div className={`border-2 border-black p-3 ${safetyPause.level === 'critical' ? 'bg-red-300' : 'bg-orange-200'}`}><div className="font-mono text-xs font-black uppercase">{safetyPause.level} safety pause · {safetyPause.category.replaceAll('_', ' ')}</div><p className="mt-2 text-sm font-semibold">{safetyPause.guidance}</p></div><div className="mt-3 flex gap-2"><button onClick={() => { setSafetyPause(null); send('simulation_resume', { difficulty }); }} className="border-2 border-black bg-white px-4 py-2 text-xs font-black uppercase">Resume role-play</button><button onClick={() => { setSafetyPause(null); send('simulation_end', { reason: 'Ended after a safety pause', terminalState: safetyPause.level === 'critical' ? 'critical' : 'disengaged' }); }} className="border-2 border-black bg-black px-4 py-2 text-xs font-black uppercase text-white">End scenario</button></div></div> : report ? <div className="flex items-center justify-between gap-3 font-mono text-xs font-black uppercase"><span>Scenario complete · {completionSaveStatus === 'saved' ? 'results saved' : completionSaveStatus === 'saving' ? 'saving results…' : 'results need attention'}</span>{completionSaveStatus === 'error' && <button onClick={() => { setServiceError(null); setCompletionSaveStatus('idle'); }} className="border-2 border-black bg-white px-3 py-2">Retry save</button>}</div> : isEnding ? <div className="font-mono text-xs font-black uppercase">Ending session and preparing your calibration report…</div> : <><div className="mb-3 flex items-center justify-between gap-3"><div className="flex items-center gap-2 font-mono text-xs font-black uppercase"><ShieldAlert className="size-4" /> Conversation turn — what do you say?</div><button type="button" onClick={endSession} disabled={status !== 'connected'} className="inline-flex items-center gap-1.5 border-2 border-black bg-white px-3 py-1.5 font-mono text-[10px] font-black uppercase shadow-[2px_2px_0_0_#000] hover:bg-red-100 disabled:opacity-40"><LogOut className="size-3.5" /> End session</button></div>{serviceError && <div role="alert" className="mb-3 border-2 border-black bg-red-200 p-2 font-mono text-[10px] font-bold">AI SERVICE: {serviceError}</div>}<form onSubmit={submit} className="flex gap-2"><textarea value={input} onChange={(e) => setInput(e.target.value)} disabled={!paused} maxLength={500} rows={2} placeholder="Respond to the conversation…" className="min-w-0 flex-1 resize-none border-2 border-black bg-white p-3 text-sm font-semibold outline-none focus:shadow-[3px_3px_0_0_#000] disabled:bg-gray-100" /><button disabled={!paused || !input.trim()} className="flex w-14 items-center justify-center border-2 border-black bg-black text-white shadow-[3px_3px_0_0_#ef4444] transition-transform hover:translate-x-0.5 hover:translate-y-0.5 disabled:opacity-40" aria-label="Send intervention"><Send className="size-5" /></button></form><p className="mt-2 text-xs font-medium text-gray-600">Respond naturally. Your calibration is reviewed only when the scenario ends.</p></>}
             </div>
           </main>
 

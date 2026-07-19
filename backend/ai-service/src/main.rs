@@ -2,6 +2,7 @@ mod llm;
 mod observability;
 mod runtime;
 mod ws;
+mod disinformation;
 
 use axum::routing::get;
 use axum::Router;

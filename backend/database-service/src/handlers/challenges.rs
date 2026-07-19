@@ -130,6 +130,20 @@ pub async fn get_challenges(
 }
 
 #[utoipa::path(
+    get, path = "/api/v1/challenges",
+    params(("category" = Option<String>, Query), ("locale" = Option<String>, Query)),
+    responses((status = 200, description = "Localized challenge metadata")),
+    security(("bearer_auth" = [])), tag = "challenges"
+)]
+pub async fn get_challenges_v1(
+    auth: Auth,
+    State(db): State<Db>,
+    Query(params): Query<CategoryQuery>,
+) -> Result<impl IntoResponse, ServerError> {
+    get_challenges(auth, State(db), Query(params)).await
+}
+
+#[utoipa::path(
     post,
     path = "/api/challenges",
     request_body = RecordProgressRequest,

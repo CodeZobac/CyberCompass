@@ -15,7 +15,7 @@ async function fetchProfileAnalytics(): Promise<ProfileAnalytics> {
 
 export function useProfileAnalytics(userId: string) {
   return useQuery({
-    queryKey: ['profile', 'analytics', userId],
+    queryKey: ['profile', 'analytics', 'v2', userId],
     queryFn: () => fetchProfileAnalytics(),
     staleTime: 5 * 60 * 1000, // 5 minutes
     retry: 3,

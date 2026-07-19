@@ -128,7 +128,7 @@ pub async fn ws_handler(
     ws.on_upgrade(move |socket| handle_socket(socket, state, session_id))
 }
 
-async fn emit(socket: &mut WebSocket, event: &str, data: Value) -> bool {
+pub(crate) async fn emit(socket: &mut WebSocket, event: &str, data: Value) -> bool {
     socket
         .send(Message::Text(
             serde_json::to_string(&ServerMessage {
@@ -203,7 +203,9 @@ async fn dispatch_client_event(
             ("langfuse.trace.metadata.channel", "websocket".into()),
             (
                 "langfuse.trace.metadata.product",
-                "cyberbullying_simulation".into(),
+                if message.event == "disinformation_start" || matches!(message.event.as_str(), "scroll_past" | "report" | "like" | "share") {
+                    "disinformation_simulation".into()
+                } else { "cyberbullying_simulation".into() },
             ),
             ("langfuse.trace.metadata.event", message.event.clone()),
         ],
@@ -263,6 +265,12 @@ async fn dispatch_client_event(
                 .and_then(Value::as_str)
                 .unwrap_or("disengaged");
             complete_simulation(socket, state, session_id, reason, terminal_state).await;
+        }
+        "disinformation_start" => {
+            crate::disinformation::handle_start(socket, state, session_id, &message.data).await
+        }
+        action @ ("scroll_past" | "report" | "like" | "share") => {
+            crate::disinformation::handle_action(socket, state, session_id, action, &message.data).await
         }
         _ => {
             emit(socket, "error", json!({"text": "Unknown event"})).await;
@@ -924,7 +932,7 @@ fn calculate_session_score(report: &CalibrationReport, session_id: &str) -> u8 {
     score
 }
 
-async fn generate_text(
+pub(crate) async fn generate_text(
     provider: &LlmProvider,
     session_id: &str,
     purpose: &str,

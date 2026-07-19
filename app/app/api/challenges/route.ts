@@ -47,7 +47,7 @@ export async function GET(request: NextRequest) {
   if (locale) searchParams.locale = locale;
 
   return proxyJson(
-    { method: 'GET', path: '/api/challenges', searchParams },
+    { method: 'GET', path: '/api/v1/challenges', searchParams },
     transformChallenges,
   );
 }

@@ -97,6 +97,7 @@ function DashboardSkeleton() {
 
 export default function Dashboard({ userId, firstName, locale }: DashboardProps) {
   const t = useTranslations('dashboard');
+  const profileT = useTranslations('profileRecord');
   const { data: analytics, isLoading, isRefetching, error, refetch } = useProfileAnalytics(userId);
 
   if (isLoading) {
@@ -129,13 +130,15 @@ export default function Dashboard({ userId, firstName, locale }: DashboardProps)
     );
   }
 
-  const score = Number.isFinite(analytics.ethicalDevelopmentScore)
-    ? Math.max(0, Math.min(100, analytics.ethicalDevelopmentScore))
+  const totalActivities = analytics.totalActivities ?? analytics.completedChallenges ?? 0;
+  const learningScore = analytics.averageLearningScore ?? analytics.averageScore ?? 0;
+  const score = Number.isFinite(learningScore)
+    ? Math.max(0, Math.min(100, learningScore))
     : 0;
   const weakestArea = [...analytics.weakAreas].sort((a, b) => a.accuracy - b.accuracy)[0];
   const latestAchievement = analytics.achievements[0];
   const recentActivity = analytics.recentActivity.slice(-7);
-  const maxDailyChallenges = Math.max(1, ...recentActivity.map((activity) => activity.challengesCompleted));
+  const maxDailyActivities = Math.max(1, ...recentActivity.map((activity) => activity.activitiesCompleted ?? activity.challengesCompleted ?? 0));
   const profilePath = getLocalizedPath(locale, '/profile');
 
   return (
@@ -196,9 +199,9 @@ export default function Dashboard({ userId, firstName, locale }: DashboardProps)
         </section>
 
         <section aria-label={t('stats.label')} className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <StatCard icon={Check} value={analytics.completedChallenges.toString()} label={t('stats.completed')} color="bg-emerald-300" />
+          <StatCard icon={Check} value={totalActivities.toString()} label={t('stats.completed')} color="bg-emerald-300" />
           <StatCard icon={Target} value={`${Math.round(analytics.completionRate)}%`} label={t('stats.completion')} color="bg-blue-200" />
-          <StatCard icon={BarChart3} value={`${Math.round(analytics.averageScore)}%`} label={t('stats.accuracy')} color="bg-violet-200" />
+          <StatCard icon={BarChart3} value={`${Math.round(learningScore)}%`} label={t('stats.accuracy')} color="bg-violet-200" />
           <StatCard icon={Flame} value={analytics.streakData.currentStreak.toString()} label={t('stats.streak')} suffix={t('stats.days')} color="bg-orange-300" />
         </section>
 
@@ -245,6 +248,11 @@ export default function Dashboard({ userId, firstName, locale }: DashboardProps)
                       <div className="h-4 border-2 border-black bg-white">
                         <div className={`h-full border-r-2 border-black ${category.accentClass}`} style={{ width: `${progress}%` }} />
                       </div>
+                      {(categoryAnalytics?.simulationsCompleted ?? 0) > 0 && (
+                        <div className="mt-3 inline-flex border-2 border-black bg-white px-2 py-1 font-mono text-[10px] font-black uppercase">
+                          {profileT('simulationRecord', { count: categoryAnalytics?.simulationsCompleted ?? 0, score: Math.round(categoryAnalytics?.latestSimulationScore ?? 0) })}
+                        </div>
+                      )}
                     </div>
                   </Link>
                 );
@@ -296,7 +304,7 @@ export default function Dashboard({ userId, firstName, locale }: DashboardProps)
               <h2 className="mt-5 text-2xl font-black uppercase">{t('badge.title')}</h2>
               {latestAchievement ? (
                 <div className="mt-4 border-2 border-black bg-white p-4">
-                  <p className="font-black">{latestAchievement.achievement_name}</p>
+                  <p className="font-black">{typeof latestAchievement.metadata?.key === 'string' && ['first_simulation', 'strong_simulation_score', 'signal_guardian'].includes(latestAchievement.metadata.key) ? profileT(`milestoneNames.${latestAchievement.metadata.key}`) : latestAchievement.achievement_name}</p>
                   <p className="mt-1 text-sm font-medium text-gray-600">
                     {latestAchievement.achievement_description || t('badge.earned')}
                   </p>
@@ -324,20 +332,21 @@ export default function Dashboard({ userId, firstName, locale }: DashboardProps)
           {recentActivity.length > 0 ? (
             <div className="mt-6 grid min-h-52 grid-cols-7 items-end gap-2 sm:gap-4">
               {recentActivity.map((activity) => {
-                const barHeight = 24 + (activity.challengesCompleted / maxDailyChallenges) * 112;
+                const activityCount = activity.activitiesCompleted ?? activity.challengesCompleted ?? 0;
+                const barHeight = 24 + (activityCount / maxDailyActivities) * 112;
                 const formattedDate = new Intl.DateTimeFormat(locale === 'pt' ? 'pt-PT' : 'en-US', {
                   weekday: 'short',
                   day: 'numeric',
-                }).format(new Date(activity.date));
+                }).format(new Date(`${activity.date}T12:00:00`));
 
                 return (
                   <div key={activity.date} className="flex h-full min-w-0 flex-col items-center justify-end gap-2">
-                    <span className="font-mono text-[10px] font-black sm:text-xs">{activity.challengesCompleted}</span>
+                    <span className="font-mono text-[10px] font-black sm:text-xs">{activityCount}</span>
                     <div
                       className="w-full max-w-16 border-2 border-black bg-emerald-400 shadow-[3px_3px_0_0_#000]"
                       style={{ height: `${barHeight}px` }}
                       title={t('momentum.daySummary', {
-                        count: activity.challengesCompleted,
+                        count: activityCount,
                         score: Math.round(activity.score),
                       })}
                     />
