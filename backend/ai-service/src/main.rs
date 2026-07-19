@@ -1,27 +1,28 @@
 mod llm;
-mod ws;
+mod observability;
 mod runtime;
+mod ws;
 
-use axum::Router;
 use axum::routing::get;
+use axum::Router;
 use tower_http::cors::CorsLayer;
 use tower_http::trace::TraceLayer;
-use tracing_subscriber::EnvFilter;
 
 #[tokio::main]
 async fn main() {
     dotenvy::dotenv().ok();
 
-    tracing_subscriber::fmt()
-        .with_env_filter(EnvFilter::from_default_env().add_directive("info".parse().unwrap()))
-        .init();
+    let telemetry = observability::init();
 
     let llm_provider = llm::LlmProvider::from_env();
     tracing::info!(provider = %llm_provider.description(), "AI provider configured");
     let registry = std::sync::Arc::new(runtime::Registry::new());
     registry.register_tool(std::sync::Arc::new(runtime::RoleTransitionTool));
     registry.set_memory(std::sync::Arc::new(runtime::InMemoryMemory::default()));
-    let llm_state = ws::AppState { provider: std::sync::Arc::new(llm_provider), registry };
+    let llm_state = ws::AppState {
+        provider: std::sync::Arc::new(llm_provider),
+        registry,
+    };
 
     let app = Router::new()
         .route("/ws", get(ws::ws_handler))
@@ -42,9 +43,19 @@ async fn main() {
 
     tracing::info!("ZeroClaw AI service listening on {host}:{port}");
     tracing::info!("WebSocket endpoint: ws://{host}:{port}/ws");
-    axum::serve(listener, app).await.unwrap();
+    axum::serve(listener, app)
+        .with_graceful_shutdown(shutdown_signal())
+        .await
+        .unwrap();
+    telemetry.shutdown();
 }
 
 async fn health() -> &'static str {
     "ok"
+}
+
+async fn shutdown_signal() {
+    if let Err(error) = tokio::signal::ctrl_c().await {
+        tracing::warn!(error = %error, "Failed to install shutdown signal handler");
+    }
 }

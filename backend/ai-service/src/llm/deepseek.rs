@@ -1,3 +1,4 @@
+use super::{LlmOutput, TokenUsage};
 use serde::Deserialize;
 use std::env;
 
@@ -13,8 +14,7 @@ impl DeepSeekConfig {
             api_key: env::var("DEEPSEEK_API_KEY").unwrap_or_default(),
             base_url: env::var("DEEPSEEK_BASE_URL")
                 .unwrap_or_else(|_| "https://api.deepseek.com".into()),
-            model: env::var("DEEPSEEK_MODEL")
-                .unwrap_or_else(|_| "deepseek-v4-pro".into()),
+            model: env::var("DEEPSEEK_MODEL").unwrap_or_else(|_| "deepseek-v4-pro".into()),
         }
     }
 }
@@ -22,6 +22,17 @@ impl DeepSeekConfig {
 #[derive(Deserialize)]
 struct ChatCompletionResponse {
     choices: Vec<Choice>,
+    #[serde(default)]
+    usage: Usage,
+}
+
+#[derive(Default, Deserialize)]
+struct Usage {
+    prompt_tokens: Option<u64>,
+    completion_tokens: Option<u64>,
+    total_tokens: Option<u64>,
+    #[serde(default)]
+    prompt_cache_hit_tokens: Option<u64>,
 }
 
 #[derive(Deserialize)]
@@ -38,7 +49,7 @@ pub async fn generate(
     cfg: &DeepSeekConfig,
     system_prompt: &str,
     user_prompt: &str,
-) -> Result<Vec<String>, Box<dyn std::error::Error + Send + Sync>> {
+) -> Result<LlmOutput, Box<dyn std::error::Error + Send + Sync>> {
     if cfg.api_key.trim().is_empty() {
         return Err("DEEPSEEK_API_KEY is required when LLM_PROVIDER=deepseek".into());
     }
@@ -73,13 +84,23 @@ pub async fn generate(
     }
 
     let completion: ChatCompletionResponse = response.json().await?;
-    let text = completion.choices.first()
+    let text = completion
+        .choices
+        .first()
         .and_then(|choice| choice.message.content.clone())
         .unwrap_or_default();
 
     tracing::info!(model = %cfg.model, output_chars = text.len(), "DeepSeek completion parsed");
 
-    Ok(chunk_text(&text))
+    Ok(LlmOutput {
+        chunks: chunk_text(&text),
+        usage: TokenUsage {
+            input: completion.usage.prompt_tokens,
+            output: completion.usage.completion_tokens,
+            total: completion.usage.total_tokens,
+            cached: completion.usage.prompt_cache_hit_tokens,
+        },
+    })
 }
 
 fn chunk_text(text: &str) -> Vec<String> {
@@ -88,4 +109,18 @@ fn chunk_text(text: &str) -> Vec<String> {
         .chunks(12)
         .map(|chunk| chunk.join(" "))
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_usage_metadata() {
+        let response: ChatCompletionResponse = serde_json::from_str(r#"{"choices":[],"usage":{"prompt_tokens":12,"completion_tokens":5,"total_tokens":17,"prompt_cache_hit_tokens":3}}"#).unwrap();
+        assert_eq!(response.usage.prompt_tokens, Some(12));
+        assert_eq!(response.usage.completion_tokens, Some(5));
+        assert_eq!(response.usage.total_tokens, Some(17));
+        assert_eq!(response.usage.prompt_cache_hit_tokens, Some(3));
+    }
 }

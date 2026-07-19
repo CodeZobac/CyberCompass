@@ -1,3 +1,4 @@
+use super::{LlmOutput, TokenUsage};
 use std::env;
 
 pub struct GeminiConfig {
@@ -17,6 +18,20 @@ impl GeminiConfig {
 #[derive(Deserialize)]
 struct GeminiResponse {
     candidates: Vec<GeminiCandidate>,
+    #[serde(default, rename = "usageMetadata")]
+    usage_metadata: GeminiUsage,
+}
+
+#[derive(Default, Deserialize)]
+struct GeminiUsage {
+    #[serde(default, rename = "promptTokenCount")]
+    prompt_token_count: Option<u64>,
+    #[serde(default, rename = "candidatesTokenCount")]
+    candidates_token_count: Option<u64>,
+    #[serde(default, rename = "totalTokenCount")]
+    total_token_count: Option<u64>,
+    #[serde(default, rename = "cachedContentTokenCount")]
+    cached_content_token_count: Option<u64>,
 }
 
 #[derive(Deserialize)]
@@ -40,7 +55,7 @@ pub async fn generate(
     cfg: &GeminiConfig,
     system_prompt: &str,
     user_prompt: &str,
-) -> Result<Vec<String>, Box<dyn std::error::Error + Send + Sync>> {
+) -> Result<LlmOutput, Box<dyn std::error::Error + Send + Sync>> {
     let url = format!(
         "https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent?key={}",
         cfg.model, cfg.api_key
@@ -78,7 +93,15 @@ pub async fn generate(
         .and_then(|p| p.text.clone())
         .unwrap_or_default();
 
-    Ok(chunk_text(&full_text))
+    Ok(LlmOutput {
+        chunks: chunk_text(&full_text),
+        usage: TokenUsage {
+            input: gemini.usage_metadata.prompt_token_count,
+            output: gemini.usage_metadata.candidates_token_count,
+            total: gemini.usage_metadata.total_token_count,
+            cached: gemini.usage_metadata.cached_content_token_count,
+        },
+    })
 }
 
 fn chunk_text(text: &str) -> Vec<String> {
@@ -88,4 +111,18 @@ fn chunk_text(text: &str) -> Vec<String> {
         .chunks(chunk_size)
         .map(|chunk| chunk.join(" "))
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_usage_metadata() {
+        let response: GeminiResponse = serde_json::from_str(r#"{"candidates":[],"usageMetadata":{"promptTokenCount":10,"candidatesTokenCount":4,"totalTokenCount":14,"cachedContentTokenCount":2}}"#).unwrap();
+        assert_eq!(response.usage_metadata.prompt_token_count, Some(10));
+        assert_eq!(response.usage_metadata.candidates_token_count, Some(4));
+        assert_eq!(response.usage_metadata.total_token_count, Some(14));
+        assert_eq!(response.usage_metadata.cached_content_token_count, Some(2));
+    }
 }
