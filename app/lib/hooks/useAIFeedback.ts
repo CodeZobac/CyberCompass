@@ -54,7 +54,9 @@ export function useAIFeedback(options: UseAIFeedbackOptions = {}): UseAIFeedback
 
       setIsStreaming(true);
 
-      const ws = new WebSocket(`${wsUrl}/ws`);
+      const endpoint = new URL(wsUrl);
+      if (endpoint.pathname === '/' || endpoint.pathname === '') endpoint.pathname = '/ws';
+      const ws = new WebSocket(endpoint.toString());
       wsRef.current = ws;
 
       ws.onopen = () => {
