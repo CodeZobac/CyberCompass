@@ -62,4 +62,6 @@ Use `docker compose up --build` for the containerized stack. The AI WebSocket li
 
 - Group commits by logical subsystem rather than file type.
 - Use Conventional Commit-style messages such as `feat(ai): ...`, `feat(simulation): ...`, and `build(dev): ...`.
+- Whenever the user asks the AI to commit changed files, stage and commit them in logical groups with professional, descriptive messages.
+- After every AI-assisted commit request, delete the existing contents of `PR.md` and repopulate it with the current branch information, including the implemented changes, migrations, configuration, verification results, and logical commit list.
 - Pull-request descriptions should document architecture changes, protocol additions, migrations, configuration requirements, and verification results.
