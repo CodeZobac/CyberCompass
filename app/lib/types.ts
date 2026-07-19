@@ -158,5 +158,7 @@ export type ExportData = {
     joinDate: string;
   };
   analytics: ProfileAnalytics;
+  choiceHistory?: Array<{ challengeId: string; selectedOptionId: string; isCorrect: boolean; occurredAt: string }>;
+  simulations?: Array<{ id: string; scenarioId: string; status: string; interventionCount: number; competencyScore: number; updatedAt: string }>;
   generatedAt: string;
 };

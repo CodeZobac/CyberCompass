@@ -60,7 +60,6 @@ async function generatePDF(data: ExportData): Promise<void> {
     <div style="border: 4px solid #000; padding: 20px; margin-bottom: 30px;">
       <h2 style="font-size: 24px; font-weight: bold; margin-bottom: 16px;">User Information</h2>
       <p><strong>Name:</strong> ${data.userInfo.name}</p>
-      <p><strong>Email:</strong> ${data.userInfo.email}</p>
       <p><strong>Member Since:</strong> ${new Date(data.userInfo.joinDate).toLocaleDateString()}</p>
     </div>
 

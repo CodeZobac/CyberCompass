@@ -41,6 +41,8 @@ export default function CyberbullyingSimulation({ locale }: { locale: string }) 
   const persistedReportRef = useRef<string | null>(null);
   const endingSessionRef = useRef(false);
   const [isEnding, setIsEnding] = useState(false);
+  const [resumeChecked, setResumeChecked] = useState(false);
+  const restoredSessionRef = useRef<string | null>(null);
 
   const createSession = useMutation({
     mutationFn: async (scenarioId: Scenario) => {
@@ -52,12 +54,30 @@ export default function CyberbullyingSimulation({ locale }: { locale: string }) 
   });
 
   useEffect(() => {
+    let cancelled = false;
+    fetch('/api/simulations/active').then(async (response) => {
+      if (cancelled || response.status === 204 || !response.ok) return;
+      const saved = await response.json() as {
+        id: string; scenarioId: Scenario; turn: number; difficulty: number; intensity: number;
+        activeRole?: SimulationRole; paused: boolean; safetyPause?: typeof safetyPause;
+        sensitiveState?: { messages?: ChatMessage[]; input?: string };
+      };
+      restoredSessionRef.current = saved.id; requestedScenarioRef.current = saved.scenarioId;
+      setSessionId(saved.id); setScenario(saved.scenarioId); setTurn(saved.turn); setDifficulty(saved.difficulty);
+      setIntensity(saved.intensity); setActiveRole(saved.activeRole ?? 'attacker'); setPaused(saved.paused);
+      setSafetyPause(saved.safetyPause ?? null); setMessages(saved.sensitiveState?.messages ?? []);
+      setInput(saved.sensitiveState?.input ?? '');
+    }).finally(() => { if (!cancelled) setResumeChecked(true); });
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
     // React Strict Mode runs effects twice in development. A scenario must create
     // exactly one session or the later response replaces the active WebSocket.
-    if (requestedScenarioRef.current === scenario) return;
+    if (!resumeChecked || sessionId || requestedScenarioRef.current === scenario) return;
     requestedScenarioRef.current = scenario;
     createSession.mutate(scenario);
-  }, [scenario]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [resumeChecked, scenario, sessionId]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages]);
   useEffect(() => {
     if (!report || !sessionId || persistedReportRef.current === sessionId) return;
@@ -67,6 +87,18 @@ export default function CyberbullyingSimulation({ locale }: { locale: string }) 
       body: JSON.stringify({ interventionCount: turn, competencyScore: report.overall_score, calibrationReport: report }),
     }).catch(() => { persistedReportRef.current = null; });
   }, [report, sessionId, turn]);
+
+  useEffect(() => {
+    if (!sessionId || report || !resumeChecked) return;
+    const timer = window.setTimeout(() => {
+      fetch(`/api/simulations/${sessionId}/state`, {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ turn, difficulty, intensity, activeRole, paused, safetyPause,
+          sensitiveState: { messages, input } }),
+      }).catch(() => undefined);
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [activeRole, difficulty, input, intensity, messages, paused, report, resumeChecked, safetyPause, sessionId, turn]);
 
   const onSocketEvent = useCallback((event: SimulationEvent) => {
     if (endingSessionRef.current && event.event !== 'simulation_complete' && event.event !== 'error') return;
@@ -96,13 +128,16 @@ export default function CyberbullyingSimulation({ locale }: { locale: string }) 
 
   useEffect(() => {
     if (status !== 'connected' || !sessionId || startedSessionRef.current === sessionId) return;
-    if (send('simulation_start', { scenarioId: scenario, difficulty })) {
+    const event = restoredSessionRef.current === sessionId ? 'simulation_restore' : 'simulation_start';
+    const payload = event === 'simulation_restore' ? { scenarioId: scenario, difficulty, intensity, messages } : { scenarioId: scenario, difficulty };
+    if (send(event, payload)) {
       startedSessionRef.current = sessionId;
+      restoredSessionRef.current = null;
     }
-  }, [difficulty, scenario, send, sessionId, status]);
+  }, [difficulty, intensity, messages, scenario, send, sessionId, status]);
 
   const chooseScenario = (next: Scenario) => {
-    startedSessionRef.current = null; requestedScenarioRef.current = null; persistedReportRef.current = null; endingSessionRef.current = false; setIsEnding(false); setSessionId(null); setScenario(next); setMessages([]); setDifficulty(1); setIntensity(58); setTurn(0); setSafetyPause(null); setReport(null); setCompletionReason(''); setPaused(false); setActiveRole('attacker');
+    startedSessionRef.current = null; restoredSessionRef.current = null; requestedScenarioRef.current = null; persistedReportRef.current = null; endingSessionRef.current = false; setIsEnding(false); setSessionId(null); setScenario(next); setMessages([]); setDifficulty(1); setIntensity(58); setTurn(0); setSafetyPause(null); setReport(null); setCompletionReason(''); setPaused(false); setActiveRole('attacker');
   };
 
   const submit = (event: FormEvent) => {

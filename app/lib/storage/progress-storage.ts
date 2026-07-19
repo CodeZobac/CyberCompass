@@ -14,6 +14,8 @@ interface ProgressDB extends DBSchema {
       createdAt: string;
       updatedAt: string;
       sessionId: string;
+      clientEventId?: string;
+      deviceId?: string;
     };
   };
   syncQueue: {
@@ -27,6 +29,9 @@ interface ProgressDB extends DBSchema {
       timestamp: number;
       retryCount: number;
       sessionId: string;
+      clientEventId?: string;
+      deviceId?: string;
+      occurredAt?: string;
     };
   };
   metadata: {
@@ -38,7 +43,7 @@ interface ProgressDB extends DBSchema {
 class ProgressStorage {
   private db: IDBPDatabase<ProgressDB> | null = null;
   private dbName = 'cybercompass-progress';
-  private dbVersion = 1;
+  private dbVersion = 2;
 
   async init(): Promise<void> {
     try {
@@ -74,6 +79,8 @@ class ProgressStorage {
     isCompleted: boolean;
     completedAt?: string;
     sessionId: string;
+    clientEventId?: string;
+    deviceId?: string;
   }): Promise<void> {
     const progress = {
       challengeId,
@@ -181,6 +188,9 @@ class ProgressStorage {
     selectedOptionId?: string;
     isCompleted: boolean;
     sessionId: string;
+    clientEventId?: string;
+    deviceId?: string;
+    occurredAt?: string;
   }): Promise<void> {
     const queueItem = {
       ...mutation,
