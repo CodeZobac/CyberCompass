@@ -1,122 +1,104 @@
-# Pull Request: Persist Progress and Choice History
+# Pull Request: Viral Disinformation Simulation and Learning Experience Refresh
 
-## Description
+## Summary
 
-This pull request introduces authenticated, cross-device persistence for cybersecurity challenge progress and choice history. It also adds offline-first mutation storage, deterministic synchronization, resumable AI simulations, encrypted sensitive simulation state, and richer progress exports.
+This branch adds a persistent, AI-generated social-media simulation for practising safe responses to disinformation. It also repairs simulation completion persistence, combines quiz and simulation results into meaningful learning statistics, and refreshes the shared navigation, category training routes, dashboard, profile, and footer.
 
-Anonymous learners can continue working locally without a connection. Their queued choices are associated with their account and synchronized after authentication and reconnection.
+The disinformation simulation presents fictional health, civic, and conspiracy-themed feeds with streamed comments. Learners can scroll past, report, like, or share each post, receive immediate algorithm-impact feedback, and finish with an authoritative database-backed analysis. Correct response streaks replace time-pressure scoring; reaction time remains an educational insight only.
 
-## Architecture
+## Architecture and Protocol
 
-```mermaid
-flowchart LR
-    UI[Next.js UI] --> IDB[IndexedDB cache and mutation queue]
-    UI --> Routes[Next.js route handlers]
-    Routes -->|Short-lived JWT| DB[Axum database service]
-    DB --> PG[(Supabase PostgreSQL)]
-    UI <-->|Restore protocol| AI[Axum AI WebSocket service]
+- The Next.js application keeps browser HTTP traffic behind route handlers and streams simulation events through the existing AI-service WebSocket.
+- The AI service generates and validates fictional posts/comments through pluggable Ollama or Gemini providers, with deterministic localized fallbacks.
+- The database service owns simulation creation, ordered interaction persistence, scoring, finalization, milestones, and profile analytics.
+- WebSocket client events add `disinformation_start`, `scroll_past`, `report`, `like`, and `share`.
+- WebSocket server events add `feed_post`, `comment_delta`, `post_ready`, `impact_update`, and `disinformation_complete`.
+- AI tracing follows `interaction.session -> orchestration.flow -> operation.unit/model.inference` and groups work by the simulation session ID.
+
+## Simulation and Scoring
+
+- Learners select exactly 3, 5, or 8 posts.
+- Appropriate choices build a correct-item streak and earn a capped streak bonus; inappropriate choices reset it.
+- Harmful amplification is tracked independently from score.
+- Reaction time is persisted for analysis but never affects the score.
+- Final interaction persistence and session finalization are transactional and idempotent.
+- Cyberbullying completion/state routes are repaired and completion failures are visible and retryable.
+- Sensitive cyberbullying calibration details are encrypted when an encryption key is configured; aggregate scores remain durable if detailed encryption is unavailable.
+
+## Unified Learning Statistics
+
+- Completed quiz cases and simulations count as equally weighted learning activities.
+- Profile analytics now calculate real activity history and current/longest streaks from completion timestamps.
+- Disinformation and cyberbullying category cards show simulation attempt counts and latest scores without changing finite quiz completion denominators.
+- Completing a simulation invalidates cached profile, dashboard, and achievement data immediately.
+- Deterministic milestones cover the first simulation, a score of at least 80, and a low-amplification disinformation streak.
+- Legacy analytics responses remain safe during rolling restarts through a versioned client cache key and field fallbacks.
+
+## Interface Redesign
+
+- Desktop primary navigation is visible in the shared navbar; the profile dropdown is now an account-focused identity card using Lucide icons.
+- The footer uses the light field-guide layout and no longer renders the ETIC/Erasmus image.
+- Deepfakes, disinformation, cyberbullying, and catfishing share a category-specific threat-dossier layout and redesigned case-file interaction flow.
+- Disinformation and cyberbullying simulations are the dominant category hero actions.
+- The profile is simplified into a personal learning record with clear metrics, category progress, recommendations, activity, achievements, and secondary sharing/export controls.
+- New shared UI is localized in English and Portuguese.
+
+## Database Migrations
+
+- `007_disinformation_simulation.sql`: adds disinformation session fields, ordered interactions, scenario seeds, and localized scenario metadata.
+- `008_disinformation_post_count.sql`: adds the immutable original expected-post-count column and constraint.
+- `009_disinformation_post_count_options.sql`: updates the valid post counts to exactly 3, 5, or 8 without modifying migration 008.
+- `010_simulation_analytics_repair.sql`: adds completion timestamps, repairs legacy lifecycle state, enforces one active session per user/type, adds milestone uniqueness, and backfills eligible milestones.
+
+Migration 010 was applied successfully to the configured Supabase database. It preserved the valid completed disinformation session and marked 52 unrecoverable cyberbullying sessions plus 3 incomplete disinformation sessions as abandoned.
+
+Apply migrations with:
+
+```bash
+make -C backend migrate-db
 ```
-
-### Database and API
-
-- Adds versioned API endpoints for retrieving progress, recording choices, and synchronizing offline events:
-  - `GET /api/v1/progress`
-  - `POST /api/v1/progress`
-  - `POST /api/v1/progress/sync`
-- Stores every choice as an immutable event with a client-generated UUID, device identifier, occurrence timestamp, server receipt timestamp, and server-validated outcome.
-- Maintains an aggregated `user_challenge_progress` record for efficient profile and challenge queries.
-- Deduplicates repeated sync requests by `client_event_id` and applies newer aggregate state deterministically.
-- Records batch synchronization statistics in `progress_sync_log`.
-- Documents all new request and response types in the generated Utoipa OpenAPI specification.
-
-### Authentication and Security
-
-- Strengthens Rust JWT validation with mandatory signing configuration, issuer, audience, and expiration checks.
-- Uses short-lived backend bearer tokens derived from authenticated NextAuth sessions.
-- Removes the unused browser Supabase client and custom NextAuth Supabase adapter.
-- Encrypts simulation conversations, pending input, and detailed calibration reports with AES-256-GCM before database persistence.
-- Uses a random nonce for every encryption operation and records the encryption key version for rotation support.
-- Keeps identifiers and numerical metrics queryable while excluding email addresses and raw transcripts from progress exports.
-
-### Offline Progress
-
-- Replaces the manual localStorage React Query cache with `PersistQueryClientProvider` and an asynchronous `idb-keyval` persister.
-- Stores pending mutations in IndexedDB with stable event and device identifiers.
-- Retries queued mutations on startup, reconnection, foreground activity, and explicit synchronization.
-- Removes only events explicitly acknowledged by the server; failed and unauthenticated events remain queued.
-- Uses idempotent batch requests during normal synchronization and page teardown.
-
-### Resumable Simulations
-
-- Adds authenticated endpoints to save simulation snapshots and retrieve the latest active simulation:
-  - `PUT /api/v1/simulations/{id}/state`
-  - `GET /api/v1/simulations/active`
-- Saves turn, difficulty, emotional intensity, active role, pause state, safety state, conversation, and pending input.
-- Restores the latest incomplete session instead of creating a duplicate session when the learner returns.
-- Adds the `simulation_restore` WebSocket event so the AI service can rebuild its in-memory conversation context.
-- Keeps simulation state locally while offline and continues after connectivity returns.
-
-### Profile Export
-
-- Extends JSON and PDF report data with timestamped choice outcomes and simulation performance metrics.
-- Returns a consistent export payload for both formats.
-- Omits account email and full simulation transcripts by default.
-
-## Database Migration
-
-Migration `006_persistent_progress.sql` adds:
-
-- `challenge_choice_history` with idempotency and history indexes.
-- Device and failure metadata on `progress_sync_log`.
-- Resumable and encrypted state fields on `simulation_sessions`.
-- An index for retrieving each user's most recent active simulation.
-
-The migration is forward-only and is applied by the database service during startup.
 
 ## Configuration
 
-The database service requires the following values:
+The AI service supports:
 
 ```env
-JWT_SECRET=replace-with-a-strong-shared-secret
-JWT_ISSUER=cybercompass-web
-JWT_AUDIENCE=cybercompass-api
+OLLAMA_HOST=http://ai-service:11434
+OLLAMA_MODEL=cyber-compass:latest
+GEMINI_API_KEY=YOUR_GOOGLE_GEMINI_API_KEY
+GEMINI_MODEL=gemini-3.5-flash
+```
+
+The database service should configure the existing encryption settings to retain full calibration details:
+
+```env
 PROGRESS_ENCRYPTION_KEY=base64-encoded-32-byte-key
 PROGRESS_ENCRYPTION_KEY_VERSION=1
 ```
 
-`JWT_SECRET`, `JWT_ISSUER`, and `JWT_AUDIENCE` must match the Next.js application configuration. Secrets must remain in ignored environment files.
-
-## Dependencies
-
-- Adds Rust `aes-gcm` and `base64` dependencies for authenticated encryption.
-- Adds `@tanstack/react-query-persist-client` for asynchronous React Query restoration.
-- Removes `@tanstack/query-sync-storage-persister` because IndexedDB is asynchronous.
-- Removes `@supabase/supabase-js` from the frontend; PostgreSQL access now remains in the Rust database service.
+Secrets remain in ignored environment files. Aggregate simulation results are still saved when the calibration-detail encryption key is unavailable.
 
 ## Verification
 
 | Check | Result |
 |---|---:|
 | `cd app && npx tsc --noEmit` | Passed |
-| `cd backend/database-service && cargo test` | 2 passed |
-| `cd backend/database-service && cargo check` | Passed |
-| `cd backend/ai-service && cargo test` | 12 passed |
-| `cd backend/ai-service && cargo check` | Passed |
+| Targeted Next.js lint for dashboard, profile, and simulations | Passed |
+| `cd backend/database-service && cargo test` | 6 passed |
+| `cd backend/database-service && cargo check` | Passed with existing dead-code warnings |
+| Database-service startup through migrations/router construction | Passed; an existing process already occupied port 8080 |
+| Migration 010 execution and aggregate Supabase validation | Passed |
+| English and Portuguese JSON validation | Passed |
 | `git diff --check` | Passed |
-
-Database migration execution against a live Supabase instance and browser-level cross-device testing were not performed in this environment.
 
 ## Commits
 
-- `feat(progress): add secure persistence and sync APIs`
-- `feat(app): persist progress offline and resume simulations`
-- `feat(ai): restore persisted simulation conversations`
-- `docs(repo): standardize AI commit and PR workflow`
+- `feat(simulation): persist disinformation results and analytics`
+- `feat(ui): redesign navigation and learning routes`
+- `docs(project): document simulation delivery`
 
 ## Reviewer Notes
 
-- Verify that the production encryption key decodes to exactly 32 bytes before deployment.
-- Exercise repeated and out-of-order offline batches to confirm idempotent synchronization.
-- Confirm that an incomplete simulation resumes after page teardown and service reconnection.
-- Review the export payload to ensure sensitive text remains excluded.
+- Restart the database service so the process on port 8080 loads the repaired route table and analytics implementation.
+- Exercise one cyberbullying and one disinformation completion after restart and confirm dashboard/profile refresh immediately.
+- Configure a valid 32-byte encryption key before environments that must retain detailed cyberbullying calibration reports.
