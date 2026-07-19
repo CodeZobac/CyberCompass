@@ -36,6 +36,8 @@ use crate::error::ServerError;
         handlers::delete_admin,
         handlers::list_questions,
         handlers::approve_question,
+        handlers::create_simulation,
+        handlers::complete_simulation,
     ),
     components(schemas(
         models::challenge::ChallengeCategory,
@@ -73,6 +75,9 @@ use crate::error::ServerError;
         models::progress::MigrateDetail,
         handlers::progress::ProgressItem,
         handlers::progress::ProgressWithChallenge,
+        models::simulation::CreateSimulationRequest,
+        models::simulation::SimulationSession,
+        models::simulation::CompleteSimulationRequest,
     )),
     modifiers(&SecurityAddon),
     tags(
@@ -80,6 +85,7 @@ use crate::error::ServerError;
         (name = "progress", description = "User progress tracking"),
         (name = "profile", description = "Profile and analytics"),
         (name = "admin", description = "Admin operations"),
+        (name = "simulations", description = "Adaptive cyberbullying simulations"),
     )
 )]
 struct ApiDoc;
@@ -145,6 +151,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/admin/questions", get(handlers::list_questions))
         .route("/api/admin/questions/{id}/approve", post(handlers::approve_question))
         .route("/api/profile/export", post(handlers::export_profile))
+        .route("/api/v1/simulations", post(handlers::create_simulation))
+        .route("/api/v1/simulations/{id}/complete", put(handlers::complete_simulation))
         .layer(axum::middleware::from_fn_with_state(
             pool.clone(),
             crate::middleware::auth_middleware,

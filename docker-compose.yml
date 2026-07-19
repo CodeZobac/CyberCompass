@@ -11,8 +11,8 @@ services:
     environment:
       - NODE_ENV=development
       - OLLAMA_HOST=http://ai-service:11434
-      - BACKEND_API_URL=http://backend-service:8080
-      - ZCLAW_WS_URL=ws://zeroclaw-service:8081
+      - BACKEND_URL=http://backend-service:8080
+      - NEXT_PUBLIC_ZEROCLAW_WS_URL=ws://localhost:8081/ws
     depends_on:
       - ai-service
       - backend-service
@@ -51,7 +51,7 @@ services:
 
   backend-service:
     build:
-      context: ./backend-service
+      context: ./backend/database-service
       dockerfile: Dockerfile
     ports:
       - "8080:8080"
@@ -71,7 +71,7 @@ services:
 
   zeroclaw-service:
     build:
-      context: ./ai-service
+      context: ./backend/ai-service
       dockerfile: Dockerfile
     ports:
       - "8081:8081"
@@ -82,7 +82,10 @@ services:
       - OLLAMA_MODEL=cyber-compass:latest
       - GEMINI_API_KEY=${GOOGLE_GEMINI_API_KEY}
       - GEMINI_MODEL=${GEMINI_MODEL:-gemini-2.0-flash}
-      - LLM_PROVIDER=${LLM_PROVIDER:-gemini}
+      - DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY}
+      - DEEPSEEK_BASE_URL=${DEEPSEEK_BASE_URL:-https://api.deepseek.com}
+      - DEEPSEEK_MODEL=${DEEPSEEK_MODEL:-deepseek-v4-pro}
+      - LLM_PROVIDER=${LLM_PROVIDER:-deepseek}
       - RUST_LOG=info
     depends_on:
       - ai-service

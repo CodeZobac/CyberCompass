@@ -1,5 +1,6 @@
 mod llm;
 mod ws;
+mod runtime;
 
 use axum::Router;
 use axum::routing::get;
@@ -16,7 +17,11 @@ async fn main() {
         .init();
 
     let llm_provider = llm::LlmProvider::from_env();
-    let llm_state = std::sync::Arc::new(llm_provider);
+    tracing::info!(provider = %llm_provider.description(), "AI provider configured");
+    let registry = std::sync::Arc::new(runtime::Registry::new());
+    registry.register_tool(std::sync::Arc::new(runtime::RoleTransitionTool));
+    registry.set_memory(std::sync::Arc::new(runtime::InMemoryMemory::default()));
+    let llm_state = ws::AppState { provider: std::sync::Arc::new(llm_provider), registry };
 
     let app = Router::new()
         .route("/ws", get(ws::ws_handler))
@@ -36,6 +41,7 @@ async fn main() {
         .unwrap();
 
     tracing::info!("ZeroClaw AI service listening on {host}:{port}");
+    tracing::info!("WebSocket endpoint: ws://{host}:{port}/ws");
     axum::serve(listener, app).await.unwrap();
 }
 
