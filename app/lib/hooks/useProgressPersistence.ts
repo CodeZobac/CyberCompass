@@ -25,19 +25,32 @@ interface ProgressData {
   updatedAt: string;
 }
 
+interface QueuedChoice {
+  id: number;
+  challengeId: string;
+  selectedOptionId: string;
+  sessionId: string;
+  clientEventId?: string;
+  deviceId?: string;
+  occurredAt?: string;
+  timestamp?: number;
+}
+
 // Submit progress for authenticated users
 async function submitAuthenticatedProgress(
   challengeId: string, 
-  optionId: string
+  optionId: string,
+  clientEventId: string,
+  deviceId: string,
+  occurredAt: string,
 ): Promise<any> {
-  const response = await fetch('/api/challenges', {
+  const response = await fetch('/api/progress', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      challengeId,
-      optionId,
+      clientEventId, challengeId, optionId, deviceId, occurredAt,
     }),
   });
 
@@ -108,7 +121,8 @@ async function getAuthenticatedProgress(): Promise<ProgressData[]> {
   if (!response.ok) {
     throw new Error('Failed to fetch authenticated progress');
   }
-  return response.json();
+  const data = await response.json();
+  return data.progress ?? [];
 }
 
 // Get progress for anonymous user
@@ -121,16 +135,46 @@ export function useProgressPersistence() {
   const queryClient = useQueryClient();
   const sessionId = generateSessionId();
   const deviceId = getDeviceId();
+  const userId = session?.user?.id;
 
   // Initialize storage on mount
   useEffect(() => {
     progressStorage.init();
   }, []);
 
-  // Get appropriate user identifier
-  const userId = session?.user?.id;
-  const userIdentifier = userId || sessionId;
+  const syncPending = useCallback(async () => {
+    if (!userId || !navigator.onLine) return;
+    const queued = (await progressStorage.getPendingSyncItems()) as QueuedChoice[];
+    const submitItems = queued.filter((item) => item.selectedOptionId);
+    if (submitItems.length === 0) return;
+    const response = await fetch('/api/progress/sync', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        sessionId, deviceId,
+        events: submitItems.map((item) => ({
+          clientEventId: item.clientEventId ?? crypto.randomUUID(),
+          challengeId: item.challengeId, optionId: item.selectedOptionId,
+          deviceId: item.deviceId ?? deviceId,
+          occurredAt: item.occurredAt ?? new Date(item.timestamp ?? Date.now()).toISOString(),
+        })),
+      }),
+    });
+    if (!response.ok) return;
+    const result = await response.json();
+    const accepted = new Set((result.results ?? []).map((item: { clientEventId: string }) => item.clientEventId));
+    await Promise.all(submitItems.filter((item) => item.clientEventId && accepted.has(item.clientEventId)).map((item) => progressStorage.removeSyncItem(item.id)));
+    await queryClient.invalidateQueries({ queryKey: progressQueryKeys.all });
+  }, [deviceId, queryClient, sessionId, userId]);
 
+  useEffect(() => {
+    if (!userId) return;
+    void syncPending();
+    const handleOnline = () => void syncPending();
+    window.addEventListener('online', handleOnline);
+    return () => window.removeEventListener('online', handleOnline);
+  }, [syncPending, userId]);
+
+  // Get appropriate user identifier
   // Query for fetching progress
   const { data: progress = [], isLoading: isLoadingProgress } = useQuery({
     queryKey: userId 
@@ -146,10 +190,24 @@ export function useProgressPersistence() {
   // Mutation for submitting progress
   const submitProgress = useMutation({
     mutationFn: async ({ challengeId, optionId, isCompleted = true }: ProgressSubmission) => {
+      const clientEventId = crypto.randomUUID();
+      const occurredAt = new Date().toISOString();
+      await progressStorage.saveProgress(challengeId, {
+        selectedOptionId: optionId, isCompleted, completedAt: occurredAt, sessionId,
+        clientEventId, deviceId,
+      });
       if (userId) {
-        return submitAuthenticatedProgress(challengeId, optionId);
+        try {
+          return await submitAuthenticatedProgress(challengeId, optionId, clientEventId, deviceId, occurredAt);
+        } catch (error) {
+          await progressStorage.queueForSync({ action: 'submit', challengeId, selectedOptionId: optionId,
+            isCompleted, sessionId, clientEventId, deviceId, occurredAt });
+          return { queued: true };
+        }
       } else {
-        return submitAnonymousProgress(challengeId, optionId, sessionId);
+        await progressStorage.queueForSync({ action: 'submit', challengeId, selectedOptionId: optionId,
+          isCompleted, sessionId, clientEventId, deviceId, occurredAt });
+        return { queued: true };
       }
     },
     onMutate: async (variables) => {

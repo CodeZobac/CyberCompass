@@ -30,3 +30,28 @@ pub struct CompleteSimulationRequest {
     pub competency_score: i16,
     pub calibration_report: serde_json::Value,
 }
+
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct SaveSimulationStateRequest {
+    pub turn: i16,
+    pub difficulty: i16,
+    pub intensity: i16,
+    pub active_role: Option<String>,
+    pub paused: bool,
+    pub safety_pause: Option<serde_json::Value>,
+    pub sensitive_state: serde_json::Value,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct ResumableSimulation {
+    pub id: Uuid,
+    pub scenario_id: String,
+    pub turn: i16,
+    pub difficulty: i16,
+    pub intensity: i16,
+    pub active_role: Option<String>,
+    pub paused: bool,
+    pub safety_pause: Option<serde_json::Value>,
+    pub sensitive_state: serde_json::Value,
+    pub updated_at: DateTime<Utc>,
+}

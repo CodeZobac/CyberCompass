@@ -12,6 +12,9 @@ interface SyncQueueItem {
   timestamp: number;
   retryCount: number;
   sessionId: string;
+  clientEventId?: string;
+  deviceId?: string;
+  occurredAt?: string;
 }
 
 class OfflineSyncService {
@@ -97,59 +100,25 @@ class OfflineSyncService {
         return;
       }
 
-      console.log(`Processing ${queueItems.length} queued sync items`);
-
-      for (const item of queueItems) {
-        try {
-          const success = await this.syncItem(item);
-          
-          if (success) {
-            await progressStorage.removeSyncItem(item.id);
-            console.log(`Successfully synced item ${item.id}`);
-          } else {
-            // Increment retry count
-            await progressStorage.incrementRetryCount(item.id);
-            
-            // Remove item if max retries exceeded
-            if (item.retryCount >= this.maxRetries) {
-              await progressStorage.removeSyncItem(item.id);
-              console.warn(`Max retries exceeded for item ${item.id}, removing from queue`);
-            }
-          }
-        } catch (error) {
-          console.error(`Error syncing item ${item.id}:`, error);
-          await progressStorage.incrementRetryCount(item.id);
-        }
-      }
+      const response = await fetch('/api/progress/sync', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sessionId: queueItems[0]?.sessionId, deviceId: getDeviceId(),
+          events: queueItems.filter((item) => item.selectedOptionId).map((item) => ({
+            clientEventId: item.clientEventId, challengeId: item.challengeId,
+            optionId: item.selectedOptionId, deviceId: item.deviceId ?? getDeviceId(),
+            occurredAt: item.occurredAt ?? new Date(item.timestamp).toISOString(),
+          })),
+        }),
+      });
+      if (!response.ok) return;
+      const result = await response.json();
+      const accepted = new Set((result.results ?? []).map((item: { clientEventId: string }) => item.clientEventId));
+      await Promise.all(queueItems.filter((item) => item.clientEventId && accepted.has(item.clientEventId)).map((item) => progressStorage.removeSyncItem(item.id)));
     } catch (error) {
       console.error('Error processing sync queue:', error);
     } finally {
       this.syncInProgress = false;
-    }
-  }
-
-  private async syncItem(item: SyncQueueItem): Promise<boolean> {
-    try {
-      const payload = {
-        sessionId: item.sessionId,
-        challengeId: item.challengeId,
-        optionId: item.selectedOptionId,
-        deviceId: getDeviceId(),
-        timestamp: item.timestamp,
-      };
-
-      const response = await fetch('/api/progress/anonymous', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(payload),
-      });
-
-      return response.ok;
-    } catch (error) {
-      console.error('Sync request failed:', error);
-      return false;
     }
   }
 
@@ -161,13 +130,17 @@ class OfflineSyncService {
 
       // Use sendBeacon for reliable sync during page unload
       const payload = JSON.stringify({
-        type: 'batch_sync',
-        items: queueItems.slice(0, 5), // Limit to 5 items for beacon
+        sessionId: queueItems[0]?.sessionId,
         deviceId: getDeviceId(),
+        events: queueItems.slice(0, 50).map((item) => ({
+          clientEventId: item.clientEventId, challengeId: item.challengeId,
+          optionId: item.selectedOptionId, deviceId: item.deviceId ?? getDeviceId(),
+          occurredAt: item.occurredAt ?? new Date(item.timestamp).toISOString(),
+        })),
       });
 
       if (navigator.sendBeacon) {
-        navigator.sendBeacon('/api/progress/sync-beacon', payload);
+        navigator.sendBeacon('/api/progress/sync', new Blob([payload], { type: 'application/json' }));
       }
     } catch (error) {
       console.error('Error with beacon sync:', error);

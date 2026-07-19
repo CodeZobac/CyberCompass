@@ -95,3 +95,56 @@ pub struct BeaconSyncResponse {
     pub failed: i32,
     pub total: i32,
 }
+
+#[derive(Debug, Clone, Deserialize, ToSchema)]
+pub struct RecordChoiceRequest {
+    pub client_event_id: Uuid,
+    pub challenge_id: Uuid,
+    pub option_id: Uuid,
+    pub device_id: String,
+    pub occurred_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct ChoiceResult {
+    pub client_event_id: Uuid,
+    pub challenge_id: Uuid,
+    pub option_id: Uuid,
+    pub is_correct: bool,
+    pub occurred_at: DateTime<Utc>,
+    pub status: String,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct SyncProgressRequest {
+    pub session_id: Option<String>,
+    pub device_id: String,
+    pub events: Vec<RecordChoiceRequest>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct SyncProgressResponse {
+    pub processed: usize,
+    pub duplicate: usize,
+    pub failed: usize,
+    pub results: Vec<ChoiceResult>,
+    pub synced_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Serialize, sqlx::FromRow, ToSchema)]
+pub struct ChoiceHistoryItem {
+    pub client_event_id: Uuid,
+    pub challenge_id: Uuid,
+    pub selected_option_id: Uuid,
+    pub is_correct: bool,
+    pub device_id: String,
+    pub occurred_at: DateTime<Utc>,
+    pub received_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct ProgressV1Response {
+    pub progress: Vec<crate::handlers::progress::ProgressWithChallenge>,
+    pub choices: Vec<ChoiceHistoryItem>,
+    pub synced_at: DateTime<Utc>,
+}

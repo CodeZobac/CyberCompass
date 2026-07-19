@@ -10,7 +10,13 @@ const JWT_SECRET =
 function signJwt(payload: Record<string, unknown>): string {
   const header = { alg: 'HS256', typ: 'JWT' };
   const now = Math.floor(Date.now() / 1000);
-  const fullPayload = { ...payload, iat: now, exp: now + 3600 };
+  const fullPayload = {
+    ...payload,
+    iss: process.env.JWT_ISSUER || 'cybercompass-web',
+    aud: process.env.JWT_AUDIENCE || 'cybercompass-api',
+    iat: now,
+    exp: now + 300,
+  };
 
   const encodedHeader = Buffer.from(JSON.stringify(header)).toString('base64url');
   const encodedPayload = Buffer.from(JSON.stringify(fullPayload)).toString('base64url');
@@ -100,10 +106,7 @@ export async function getBackendToken(): Promise<string | null> {
   const cookieStore = await cookies();
 
   // next-auth v4 session cookie name (non-production = no __Secure- prefix)
-  const cookieName =
-    process.env.NODE_ENV === 'production'
-      ? '__Secure-next-auth.session-token'
-      : 'next-auth.session-token';
+  const cookieName = 'next-auth.session-token';
 
   const sessionCookie = cookieStore.get(cookieName)?.value;
   if (!sessionCookie) return null;
@@ -112,7 +115,7 @@ export async function getBackendToken(): Promise<string | null> {
     req: {
       cookies: { [cookieName]: sessionCookie },
       headers: {},
-    } as Parameters<typeof getToken>[0]['req'],
+    } as unknown as Parameters<typeof getToken>[0]['req'],
     secret: process.env.NEXTAUTH_SECRET!,
     cookieName,
   });
@@ -127,17 +130,14 @@ export async function getBackendToken(): Promise<string | null> {
 
 export async function getSessionUserId(): Promise<string | null> {
   const cookieStore = await cookies();
-  const cookieName =
-    process.env.NODE_ENV === 'production'
-      ? '__Secure-next-auth.session-token'
-      : 'next-auth.session-token';
+  const cookieName = 'next-auth.session-token';
   const sessionCookie = cookieStore.get(cookieName)?.value;
   if (!sessionCookie) return null;
   const token = await getToken({
     req: {
       cookies: { [cookieName]: sessionCookie },
       headers: {},
-    } as Parameters<typeof getToken>[0]['req'],
+    } as unknown as Parameters<typeof getToken>[0]['req'],
     secret: process.env.NEXTAUTH_SECRET!,
     cookieName,
   });

@@ -88,4 +88,6 @@ pub struct Claims {
     pub name: Option<String>,
     pub exp: i64,
     pub iat: i64,
+    pub iss: String,
+    pub aud: String,
 }

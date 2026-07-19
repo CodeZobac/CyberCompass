@@ -217,6 +217,23 @@ async fn dispatch_client_event(
         "simulation_start" => {
             handle_simulation_start(socket, state, session_id, &message.data).await
         }
+        "simulation_restore" => {
+            if state.registry.memory().recall(session_id).is_empty() {
+                if let Some(messages) = message.data.get("messages").and_then(Value::as_array) {
+                    for item in messages.iter().take(100) {
+                        let role = item.get("role").and_then(Value::as_str).unwrap_or("user");
+                        let content = item.get("text").and_then(Value::as_str).unwrap_or("");
+                        if !content.is_empty() && content.len() <= 4000 {
+                            state.registry.memory().append(session_id, MemoryEntry { role: role.into(), content: content.into() });
+                        }
+                    }
+                }
+            }
+            emit(socket, "intervention_required", json!({
+                "prompt":"Continue the restored conversation.",
+                "intensity": message.data.get("intensity").and_then(Value::as_u64).unwrap_or(58)
+            })).await;
+        }
         "simulation_intervention" => {
             handle_intervention(socket, state, session_id, &message.data).await
         }

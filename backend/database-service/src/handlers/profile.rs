@@ -323,14 +323,26 @@ pub async fn export_profile(
     .map_err(|e| ServerError::Internal(e.to_string()))?;
 
     let generated_at = chrono::Utc::now();
+    let choices = sqlx::query_as::<_, (Uuid, Uuid, bool, chrono::DateTime<chrono::Utc>)>(
+        "SELECT challenge_id, selected_option_id, is_correct, occurred_at FROM challenge_choice_history WHERE user_id=$1 ORDER BY occurred_at DESC",
+    ).bind(user_id).fetch_all(&db).await.map_err(|e| ServerError::Internal(e.to_string()))?;
+    let simulations = sqlx::query_as::<_, (Uuid, String, String, i16, i16, chrono::DateTime<chrono::Utc>)>(
+        "SELECT id, scenario_id, status, intervention_count, competency_score, updated_at FROM simulation_sessions WHERE user_id=$1 ORDER BY updated_at DESC",
+    ).bind(user_id).fetch_all(&db).await.map_err(|e| ServerError::Internal(e.to_string()))?;
 
     let export_data = serde_json::json!({
         "userInfo": {
             "name": user.as_ref().and_then(|u| u.name.as_deref()).unwrap_or("Unknown User"),
-            "email": user.as_ref().and_then(|u| u.email.as_deref()).unwrap_or(""),
             "joinDate": user.as_ref().map(|u| u.created_at).unwrap_or_else(|| generated_at),
         },
         "analytics": analytics,
+        "choiceHistory": choices.into_iter().map(|c| serde_json::json!({
+            "challengeId": c.0, "selectedOptionId": c.1, "isCorrect": c.2, "occurredAt": c.3,
+        })).collect::<Vec<_>>(),
+        "simulations": simulations.into_iter().map(|s| serde_json::json!({
+            "id": s.0, "scenarioId": s.1, "status": s.2, "interventionCount": s.3,
+            "competencyScore": s.4, "updatedAt": s.5,
+        })).collect::<Vec<_>>(),
         "generatedAt": generated_at,
     });
 
@@ -348,12 +360,5 @@ pub async fn export_profile(
             .unwrap(),
         );
         Ok(response)
-    } else {
-        Ok(Json(serde_json::json!({
-            "success": true,
-            "data": export_data,
-            "message": "Export data prepared for PDF generation",
-        }))
-        .into_response())
-    }
+    } else { Ok(Json(export_data).into_response()) }
 }

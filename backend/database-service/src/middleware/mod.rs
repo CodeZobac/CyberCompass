@@ -52,7 +52,10 @@ pub async fn auth_middleware(
     mut req: Request,
     next: Next,
 ) -> Result<Response, ServerError> {
-    let secret = std::env::var("JWT_SECRET").unwrap_or_else(|_| "change-me-in-production".into());
+    let secret = std::env::var("JWT_SECRET")
+        .map_err(|_| ServerError::Internal("JWT_SECRET is not configured".into()))?;
+    let issuer = std::env::var("JWT_ISSUER").unwrap_or_else(|_| "cybercompass-web".into());
+    let audience = std::env::var("JWT_AUDIENCE").unwrap_or_else(|_| "cybercompass-api".into());
 
     let auth_header = req
         .headers()
@@ -89,7 +92,9 @@ pub async fn auth_middleware(
     };
 
     let decoding_key = DecodingKey::from_secret(secret.as_bytes());
-    let validation = Validation::new(Algorithm::HS256);
+    let mut validation = Validation::new(Algorithm::HS256);
+    validation.set_issuer(&[issuer]);
+    validation.set_audience(&[audience]);
 
     let token_data = decode::<Claims>(&token, &decoding_key, &validation)
         .map_err(|_| ServerError::Unauthorized)?;

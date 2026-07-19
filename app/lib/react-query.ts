@@ -1,44 +1,6 @@
 'use client';
 
 import { QueryClient } from '@tanstack/react-query';
-import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister';
-import { get, set, del } from 'idb-keyval';
-
-// Create a custom storage adapter that uses localStorage (simplified for now)
-const createPersistentStorage = () => {
-  if (typeof window === 'undefined') {
-    // Server-side fallback
-    return {
-      getItem: () => null,
-      setItem: () => {},
-      removeItem: () => {},
-    };
-  }
-
-  return {
-    getItem: (key: string): string | null => {
-      try {
-        return localStorage.getItem(key);
-      } catch {
-        return null;
-      }
-    },
-    setItem: (key: string, value: string): void => {
-      try {
-        localStorage.setItem(key, value);
-      } catch {
-        // Silently fail if storage is not available
-      }
-    },
-    removeItem: (key: string): void => {
-      try {
-        localStorage.removeItem(key);
-      } catch {
-        // Silently fail if storage is not available
-      }
-    },
-  };
-};
 
 // Query client configuration
 export const createQueryClient = () => {
@@ -62,17 +24,6 @@ export const createQueryClient = () => {
       },
     },
   });
-
-  // Set up persistence only on the client side
-  if (typeof window !== 'undefined') {
-    const persister = createSyncStoragePersister({
-      storage: createPersistentStorage(),
-      key: 'cybercompass-queries',
-    });
-    
-    // Note: Persistence setup would be handled in the provider
-    // This is just the configuration
-  }
 
   return queryClient;
 };
