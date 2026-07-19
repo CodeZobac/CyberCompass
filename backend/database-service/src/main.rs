@@ -1,4 +1,5 @@
 mod db;
+mod crypto;
 mod error;
 mod handlers;
 mod middleware;
@@ -21,6 +22,9 @@ use crate::error::ServerError;
         handlers::record_progress,
         handlers::submit_question,
         handlers::get_progress,
+        handlers::get_progress_v1,
+        handlers::record_progress_v1,
+        handlers::sync_progress,
         handlers::get_analytics,
         handlers::get_achievements,
         handlers::create_achievement,
@@ -38,6 +42,8 @@ use crate::error::ServerError;
         handlers::approve_question,
         handlers::create_simulation,
         handlers::complete_simulation,
+        handlers::get_active_simulation,
+        handlers::save_simulation_state,
     ),
     components(schemas(
         models::challenge::ChallengeCategory,
@@ -57,6 +63,12 @@ use crate::error::ServerError;
         models::progress::MigrateProgressResponse,
         models::progress::BeaconSyncRequest,
         models::progress::BeaconSyncResponse,
+        models::progress::RecordChoiceRequest,
+        models::progress::ChoiceResult,
+        models::progress::SyncProgressRequest,
+        models::progress::SyncProgressResponse,
+        models::progress::ChoiceHistoryItem,
+        models::progress::ProgressV1Response,
         models::profile::ProfileAnalytics,
         models::profile::CategoryBreakdown,
         models::profile::RecentActivity,
@@ -78,6 +90,8 @@ use crate::error::ServerError;
         models::simulation::CreateSimulationRequest,
         models::simulation::SimulationSession,
         models::simulation::CompleteSimulationRequest,
+        models::simulation::SaveSimulationStateRequest,
+        models::simulation::ResumableSimulation,
     )),
     modifiers(&SecurityAddon),
     tags(
@@ -140,6 +154,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/challenges", get(handlers::get_challenges).post(handlers::record_progress))
         .route("/api/challenges/submit", post(handlers::submit_question))
         .route("/api/progress", get(handlers::get_progress))
+        .route("/api/v1/progress", get(handlers::get_progress_v1).post(handlers::record_progress_v1))
+        .route("/api/v1/progress/sync", post(handlers::sync_progress))
         .route("/api/progress/migrate", post(handlers::migrate_anonymous_progress))
         .route("/api/profile/analytics", get(handlers::get_analytics))
         .route("/api/profile/achievements", get(handlers::get_achievements).post(handlers::create_achievement))
@@ -153,6 +169,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/profile/export", post(handlers::export_profile))
         .route("/api/v1/simulations", post(handlers::create_simulation))
         .route("/api/v1/simulations/{id}/complete", put(handlers::complete_simulation))
+        .route("/api/v1/simulations/{id}/state", put(handlers::save_simulation_state))
+        .route("/api/v1/simulations/active", get(handlers::get_active_simulation))
         .layer(axum::middleware::from_fn_with_state(
             pool.clone(),
             crate::middleware::auth_middleware,
