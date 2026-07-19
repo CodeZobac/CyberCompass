@@ -8,7 +8,7 @@ pub struct GeminiConfig {
 impl GeminiConfig {
     pub fn from_env() -> Self {
         Self {
-            api_key: env::var("GEMINI_API_KEY").expect("GEMINI_API_KEY required"),
+            api_key: env::var("GEMINI_API_KEY").unwrap_or_default(),
             model: env::var("GEMINI_MODEL").unwrap_or_else(|_| "gemini-2.0-flash".into()),
         }
     }

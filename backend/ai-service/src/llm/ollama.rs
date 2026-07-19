@@ -8,7 +8,7 @@ pub struct OllamaConfig {
 impl OllamaConfig {
     pub fn from_env() -> Self {
         Self {
-            host: env::var("OLLAMA_HOST").unwrap_or_else(|_| "http://ai-service:11434".into()),
+            host: env::var("OLLAMA_HOST").unwrap_or_else(|_| "http://localhost:11434".into()),
             model: env::var("OLLAMA_MODEL").unwrap_or_else(|_| "cyber-compass:latest".into()),
         }
     }
