@@ -1,30 +1,27 @@
-# Cyber Compass Core Memory
+# CyberCompass Core
 
-Cyber Compass is an educational platform for cyber ethics built as a Next.js monolith with an external Ollama/Gemini AI service and Supabase database.
+CyberCompass is a cyber-ethics education platform split into three services.
 
-## Source Map
-- `/app`: Main Next.js 15 application codebase.
-  - `/app/app`: Next.js App Router routes and page components.
-    - `/app/app/[locale]`: Localized UI routes (using `next-intl`).
-    - `/app/app/api`: Server-side API endpoints (AI feedback, auth, progress).
-  - `/app/components`: Reusable UI components.
-  - `/app/lib`: Backend-facing libraries and utility modules (Supabase, Gemini, auth).
-  - `/app/messages`: JSON files containing English/Portuguese translations.
-- `/implementations`: Documentation for specific features and implementations.
-- `/docker-compose.yml`: Defines the local environment (Next.js web service and Ollama AI service).
-- `/Makefile`: Project orchestration for setup and environment.
-- `/Modelfile`: Configuration for building the custom AI model locally.
+## Architecture
+- `app/`: Next.js 15/React 19 browser application. Locale-aware UI lives under `app/app/[locale]/`; browser-facing APIs are Next.js route handlers under `app/app/api/`.
+- `backend/database-service/`: Rust Axum REST API. Owns PostgreSQL access, SQLx queries/migrations, JWT authorization, business persistence, analytics, admin operations, and Utoipa/OpenAPI.
+- `backend/ai-service/`: Rust Axum WebSocket service at `/ws`. Owns real-time AI orchestration, safety classification, deterministic tools, conversation memory, streamed events, and pluggable DeepSeek/Gemini/Ollama providers.
+- `docker-compose.yml`: web, database service, AI WebSocket service, Ollama, and PostgreSQL topology.
+- Browser calls stay behind Next.js route handlers; route handlers proxy persistence to the database service. Browser WebSockets connect to the AI service.
+- Database mutations never belong in the frontend. Real-time AI conversation events never belong in the database service.
 
-## Project Invariants
-- **Monolithic Architecture**: The `/app` directory contains both Next.js frontend pages and server-side API routes that directly interface with database & AI.
-- **AI Service**: Originally designed around Ollama, now aliased/integrated with Google Gemini API via `/app/lib/gemini.ts`.
-- **Database**: Supabase PostgreSQL with custom NextAuth adapter (`SupabaseAdapter`).
-- **Multilingual Support**: English (`en`) and Portuguese (`pt`).
+## Stable invariants
+- Preserve locale routing and English/Portuguese catalogs.
+- SQL changes are forward-only numbered migrations; public database endpoints require Utoipa registration.
+- WebSocket wire changes update Rust payloads and TypeScript event unions together.
+- LLM output is untrusted: structured prompts, JSON validation, bounded numeric values, deterministic fallback, and correct speaker attribution.
+- Every AI feature follows the mandatory four-layer Langfuse hierarchy in `mem:architecture/ai_observability`.
+- Feature work uses relevant Serena memories during discovery and updates durable Serena documentation when implementation completes.
 
-## Project Documentation Maps
-For detailed guides, consult the following memories:
-- **Tech Stack & Environment Setup**: `mem:project/tech_stack`
-- **Suggested Commands & Workflows**: `mem:project/suggested_commands`
-- **Codebase Conventions & Design Patterns**: `mem:project/conventions`
-- **Verification & Task Completion**: `mem:project/task_completion`
-- **Mandatory AI observability architecture, Langfuse integration, privacy and provider usage**: `mem:architecture/ai_observability`
+## Documentation map
+- Stack and service ownership: `mem:project/tech_stack`
+- Commands: `mem:project/suggested_commands`
+- Coding and architecture conventions: `mem:project/conventions`
+- Completion workflow: `mem:project/task_completion`
+- Product roadmap/user-story intent: `mem:project/user_stories`
+- AI observability, privacy, usage, and OTLP TLS: `mem:architecture/ai_observability`

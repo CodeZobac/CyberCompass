@@ -1,87 +1,42 @@
 # Suggested Commands
 
-Command list for setting up, running, and developing Cyber Compass.
+Run commands from the repository root unless a command includes `cd`.
 
-## Docker Orchestration (Makefile)
-These commands are designed for running services on a Linux host (with GPU support if available).
+## Local services
+```bash
+make backend-run-db
+make backend-run-ai
+cd app && npm run dev
+```
+- Database REST API: port 8080.
+- AI WebSocket: `/ws` on port 8081.
+- Next.js app: port 3000.
 
-- **Setup Docker**:
-  ```bash
-  make setup_docker
-  ```
-  Installs Docker and Docker Compose Plugin. Requires a log out/in cycle.
+## Verification
+```bash
+cd app && npx tsc --noEmit
+cd backend/ai-service && cargo test && cargo check
+cd backend/database-service && cargo check
+git diff --check
+```
+Run only the checks relevant to the changed subsystems, plus `git diff --check`.
 
-- **Setup GPU Acceleration**:
-  ```bash
-  make setup_nvidia
-  ```
-  Installs the NVIDIA Container Toolkit and configures Docker to use NVIDIA runtimes.
+## Docker
+```bash
+docker compose up --build
+docker compose logs -f
+docker compose down
+```
+- `make start` starts the stack and initializes the Ollama model.
+- `make clean` runs `docker compose down -v` and destroys persisted database/model volumes; use only when data removal is intended.
+- Rebuild `zeroclaw-service` after Rust AI dependency or Docker changes:
+```bash
+docker compose up -d --build zeroclaw-service
+```
 
-- **Build Services**:
-  ```bash
-  make build
-  ```
-  Builds the Next.js web application and fetches container resources.
-
-- **Start Stack**:
-  ```bash
-  make start
-  ```
-  Starts all containers, runs `./create-model.sh` to initialize the Ollama model, and prints application URLs.
-
-- **Logs Monitoring**:
-  ```bash
-  make logs
-  ```
-  Follows container logs across all docker services.
-
-- **Clean Stack**:
-  ```bash
-  make clean
-  ```
-  Shuts down containers and destroys Docker volumes (database state, cached models).
-
-## Local Development (Outside Docker)
-
-### Frontend (`/app`)
-- **Install Dependencies**:
-  ```bash
-  npm install
-  ```
-- **Run Dev Server**:
-  ```bash
-  npm run dev
-  ```
-  Launches the Next.js application at http://localhost:3000.
-- **Code Quality Checks**:
-  ```bash
-  npm run lint
-  ```
-
-### Database Service (`/backend/database-service`)
-- **Check Compilation**:
-  ```bash
-  cargo check
-  ```
-- **Run Migrations**:
-  ```bash
-  cargo sqlx migrate run
-  ```
-- **Generate Offline SQLx Cache**:
-  ```bash
-  cargo sqlx prepare
-  ```
-- **Run Backend API**:
-  ```bash
-  cargo run
-  ```
-
-### AI Microservice (`/backend/ai-service`)
-- **Check Compilation**:
-  ```bash
-  cargo check
-  ```
-- **Run AI WebSocket Service**:
-  ```bash
-  cargo run
-  ```
+## Database migrations
+From `backend/database-service/` with a valid `DATABASE_URL`:
+```bash
+cargo sqlx migrate run
+```
+Use dynamic SQLx queries if offline metadata is unavailable; do not generate or commit accidental local cache files.

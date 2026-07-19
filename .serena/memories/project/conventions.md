@@ -1,24 +1,33 @@
-# Coding Conventions
+# Coding and Architecture Conventions
 
-Coding conventions and guidelines for Cyber Compass.
+## Service boundaries
+- `app/` owns presentation, locale routing, client state, authentication integration, and browser-facing route handlers.
+- Next.js route handlers proxy database work through `app/lib/backendProxy.ts`; do not add direct browser/database coupling.
+- `backend/database-service/` owns SQLx queries, PostgreSQL mutations, business REST handlers, JWT authorization, and OpenAPI.
+- `backend/ai-service/` owns WebSocket AI flows, orchestration, safety, tools, provider calls, and streaming protocol.
+- Keep the simulation socket alive until explicit session completion or page teardown.
 
-## TypeScript and Types
-- **Strict Typing**: TypeScript is configured in strict mode. Explicit types are required for function arguments and return types. Avoid using `any`.
-- **Path Aliases**:
-  - Use `@/*` for code inside the `app/app/` subdirectory (e.g. components, providers).
-  - Use `@lib/*` for files inside `app/lib/`.
-  - Use `@utils/*` for files inside `app/utils/`.
+## Frontend
+- TypeScript strict mode; avoid `any`. Use aliases `@/*`, `@lib/*`, and `@utils/*`.
+- Preserve Next.js App Router paths under `app/app/[locale]/`.
+- Keep user-facing strings in both `app/messages/en.json` and `app/messages/pt.json`.
+- Follow the neo-brutalist UI: heavy black borders, offset shadows, uppercase labels, accessible high contrast.
+- Keep offline progress behavior compatible with `app/lib/services/offline-sync.ts` and storage hooks.
 
-## Next.js Project Structure
-- **App Router**: Uses Next.js App Router. Pages are organized under `app/app/[locale]/` for localized routes.
-- **Route Handlers**: API routes are under `app/app/api/` (e.g. `/api/challenges`, `/api/ai-feedback`). Use HTTP method exports (e.g. `export async function GET(...)`, `POST`).
-- **State Hydration**: Force dynamic rendering where appropriate (e.g. `export const dynamic = 'force-dynamic'`) to prevent build-time static generation failures when database keys or environment variables are not loaded.
+## Database service
+- Add schema changes as forward-only numbered files in `backend/database-service/migrations/`.
+- Register exposed handlers and schemas in Utoipa.
+- Use dynamic SQLx queries when offline compile metadata is unavailable.
+- Authenticate protected operations through the Rust JWT middleware; never trust browser-provided identity.
 
-## Database & API Integration
-- **Supabase Integration**: Import the supabase client from `@lib/supabase` (uses service role key).
-- **Offline Sync & Storage**: Write operations should consider the local Sync layer (`/app/lib/services/offline-sync.ts`) to ensure offline compatibility for challenge progress and anonymous status.
-- **Error Handling**: Wrap external API and database calls in `try/catch` blocks. Return informative JSON errors (`NextResponse.json({ error: ... }, { status: ... })`) from API routes.
+## AI service
+- WebSocket protocol changes must update Rust server payloads and `app/lib/hooks/useSimulationWebSocket.ts` unions.
+- Keep safety classification separate from role orchestration and attribute harmful text to its actual speaker.
+- Treat model output as untrusted: parse structured output, validate enums/indexes, clamp scores, and provide deterministic fallbacks.
+- Provider credentials stay in ignored `.env`; examples contain placeholders only.
+- Every AI feature must implement `interaction.session → orchestration.flow → operation.unit/model.inference`; see `mem:architecture/ai_observability`.
 
-## Internationalization (i18n)
-- **Translations Directory**: Translation catalogs reside under `/app/messages/`. Ensure any new user-facing strings are added to both `en.json` and `pt.json`.
-- **Locales**: Retrieve the current language context via Next.js route params `[locale]`. Always pass it to database queries requiring localized translations and to AI generation services.
+## Git and documentation
+- Preserve unrelated dirty-tree changes. Avoid destructive Git commands.
+- Group commits by logical subsystem and use Conventional Commit messages.
+- At feature/story completion, update durable Serena memories and their `mem:` references; never store secrets or transient debugging state.

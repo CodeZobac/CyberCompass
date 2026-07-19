@@ -82,6 +82,8 @@ The Docker Compose AI service forwards the same variables. Langfuse remains disa
 ## Contributor Guidance
 
 - Updated `AGENTS.md` to require the same four-layer hierarchy for every future AI feature.
+- Added a mandatory Serena workflow for every user story and feature: consult relevant memories before implementation and document durable results through Serena MCP at completion.
+- Refreshed the Serena core, conventions, commands, completion, technology-stack, and roadmap memories to describe the current three-service architecture instead of the retired Next.js monolith.
 - Documented the architecture, privacy rules, provider usage contract, TLS requirement, and verification workflow in Serena memory `architecture/ai_observability`.
 
 ## Verification
@@ -101,3 +103,4 @@ Tests cover content redaction, truncation, stable hashing, provider usage parsin
 - `feat(ai): add four-layer Langfuse observability`
 - `build(ai): configure Langfuse OTLP export`
 - `docs(ai): document observability architecture`
+- `docs(project): refresh Serena architecture memories`
