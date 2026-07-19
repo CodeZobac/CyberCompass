@@ -1,19 +1,21 @@
-# User Stories V2.0 Reference
+# User Stories V2.0 Roadmap Reference
 
-8 user stories aligned to the Rust-based decoupled architecture.
+This memory summarizes product intent from `user_stories_v2.0.md`; it is not proof that every story is implemented. Inspect code, migrations, routes, and tests before assuming status.
 
-## Story Index
-- **US-1**: Multi-Role Cyberbullying Simulation — ZeroClaw multi-role agent with WebSocket streaming, custom `Tool` impls for role transitions, `Memory` trait for conversation persistence.
-- **US-2**: Progress and Choice Persistence — Rust Axum + SQLx endpoints for CRUD, JWT auth via `jsonwebtoken` crate, offline sync via React Query persister.
-- **US-3**: Ethical Development Summary — Server-side analytics computed in Rust, ZeroClaw `analyze_progress` WebSocket event for AI-powered recommendations, Recharts dashboard.
-- **US-4**: Deepfake Detection Challenge — ZeroClaw tools for media analysis and adaptive difficulty, Axum endpoints for i18n challenge content via SQLx.
-- **US-5**: Disinformation Social Media Sim — ZeroClaw generates dynamic posts via WebSocket, `Memory` trait tracks engagement for algorithm impact, Axum handles session/scoring.
-- **US-6**: Catfishing Chat Simulation — ZeroClaw character persona via `Memory`, custom tools for red flag revelation, bidirectional WS chat, Axum session endpoints.
-- **US-7**: Admin Panel — Axum admin-guarded endpoints with JWT role claims, SQLx transactions for question approval workflow, Utoipa OpenAPI docs.
-- **US-8**: Internationalization — `next-intl` frontend, Axum `locale` param, SQLx i18n table joins, ZeroClaw locale-aware system prompts.
+## Story index
+- US-1: adaptive multi-role cyberbullying simulation over WebSocket.
+- US-2: authenticated and anonymous progress/choice persistence with offline synchronization.
+- US-3: ethical-development profile analytics, achievements, sharing, and export.
+- US-4: deepfake detection learning challenge.
+- US-5: disinformation/social-media simulation.
+- US-6: catfishing chat simulation.
+- US-7: JWT-protected administration and question approval.
+- US-8: English/Portuguese localization across UI, APIs, and AI behavior.
 
-## Cross-Cutting Patterns
-- All AI interactions use WebSocket (not HTTP POST) via ZeroClaw channels.
-- All database access goes through Rust SQLx (compile-time checked queries), never direct Supabase JS client.
-- All REST endpoints are Utoipa-annotated and browsable at `/swagger-ui`.
-- Frontend is a pure rendering layer; no server-side DB or AI logic in Next.js.
+## Cross-cutting implementation rules
+- Browser-facing HTTP calls go through Next.js route handlers.
+- PostgreSQL reads/mutations belong to the Rust database service; public endpoints require Utoipa registration.
+- Real-time AI conversation events belong to the Rust AI WebSocket service, and protocol changes update Rust plus TypeScript unions.
+- New AI work uses the four-layer observability contract in `mem:architecture/ai_observability`.
+- Safety classification remains separate from orchestration; structured model output is validated and bounded.
+- At story completion, use Serena MCP to document durable architecture/contracts and update the memory graph.

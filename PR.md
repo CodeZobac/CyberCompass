@@ -1,75 +1,106 @@
-# Pull Request: Decouple AI Service and Database Communication from the Monolith
+# Pull Request: Add Four-Layer Langfuse Observability
 
-## 📝 Description
+## Description
 
-This Pull Request delivers a fully decoupled service-oriented architecture for the **Cyber Compass** platform, migrating database communication and AI evaluation workloads from the Next.js monolith into dedicated microservices located inside the `backend/` directory.
+This pull request introduces production-oriented AI observability for the Rust AI service using Langfuse's OpenTelemetry ingestion endpoint.
 
-In addition to the service migration, this PR includes:
-- **Migration `003_users_id_to_text.sql`** to support text-based user identifiers (e.g. Clerk/Supabase Auth) across all database handlers and Next.js proxy endpoints.
-- **SQLx Build Fix**: Added `.sqlx` directory rules to `.gitignore` and untracked pre-generated query cache files that caused build failures across local and CI environments.
-- **Next.js API Layer Refactoring**: Built a unified `backendProxy.ts` helper to transparently forward Next.js API route requests directly to the Rust Database Microservice.
-- **Frontend & UI Component Decoupling**: Updated real-time progress hooks, analytics, achievements, authentication helpers, localized strings (`en.json`/`pt.json`), and UI components (`Dashboard.tsx`, `AIFeedback.tsx`).
-- **Security Audit Cleanup**: Upgraded `next-auth` to `v4.24.11` and enforced dependency overrides, eliminating all security vulnerabilities (`0 vulnerabilities`).
+Every business-relevant WebSocket event now produces an independent trace, while all turns from the same simulation are grouped through a shared Langfuse session ID. The implementation captures orchestration decisions, meaningful deterministic operations, tool execution, model invocations, provider token usage, failures, and final evaluation results without exposing raw credentials or unrestricted user content.
 
----
+## Architecture
 
-## 🏗️ Architecture Overview
+```mermaid
+flowchart TD
+    A[interaction.session<br/>WebSocket business event] --> B[orchestration.flow<br/>workflow and agent decisions]
+    B --> C[operation.unit<br/>tools and deterministic evaluations]
+    B --> D[model.inference<br/>LLM generation]
+    C --> D
+```
 
-The platform is now organized into three decoupled tiers:
+### Layer 1 — Interaction Session
 
-1. **Frontend App (Next.js 15 / React 19)**
-   - Responsible for UI rendering, Next.js page routing, internationalization (`next-intl`), and client state.
-   - API endpoints act as thin proxies forwarding incoming requests to the Rust database microservice.
-2. **Database Microservice (`backend/database-service`)**
-   - Built with **Rust, Axum, and SQLx**.
-   - Handles database operations, admin management, progress tracking, analytics, and user profile management.
-3. **AI Microservice (`backend/ai-service`)**
-   - Powered by **ZeroClaw** using **WebSockets** for real-time streaming of AI evaluations and feedback.
+- Creates one root `interaction.session` trace for each simulation start, intervention, resume, completion, or legacy evaluation event.
+- Uses `parent = None` so each event remains an independent trace.
+- Groups related traces with the simulation UUID in `langfuse.session.id`.
+- Records channel, product, event, environment, release, sanitized input, and processing outcome.
 
----
+### Layer 2 — Orchestration Flow
 
-## 🛠️ Detailed Key Changes
+- Adds `orchestration.flow` spans for simulation setup, intervention handling, adaptive role planning, calibration, and legacy feedback.
+- Captures strategy, phase, turn, selected roles, terminal state, fallback behavior, and completion decisions.
 
-### 1. Database Schema & Migrations
-- **`002_add_not_null_constraints.sql`**: Enforces `NOT NULL` constraints on timestamp and status columns to match Rust struct definitions.
-- **`003_users_id_to_text.sql`**: Converts `users.id` column type from `UUID` to `TEXT`, enabling compatibility with text-based user identifiers across all endpoints and models.
+### Layer 3 — Operation Unit
 
-### 2. Rust Database Service (`backend/database-service`)
-- **Handlers Updated**: Refactored `admin.rs`, `analytics.rs`, `challenges.rs`, `profile.rs`, and `progress.rs` to handle string user IDs and simplified request body deserialization.
-- **Auth Middleware**: Configured `Auth` extractor with `#[async_trait]` compatibility for `axum-core 0.4.5`.
-- **Warning & Type Fixes**: Resolved all compilation warnings, unused imports, and lifetime parameter mismatches.
+- Adds `operation.unit` spans around role-transition tools, safety evaluation, and deterministic calibration scoring.
+- Avoids tracing low-value memory reads, history formatting, WebSocket pings, and individual output chunks.
 
-### 3. Next.js API Routes & Proxy Client (`app/`)
-- **Backend Proxy Client**: Added `app/lib/backendProxy.ts` to centralize headers, error propagation, and HTTP forwarding to the Rust database service.
-- **API Route Migration**: Updated `api/admin/*`, `api/challenges/*`, `api/profile/*`, `api/progress/*`, and `api/questions/*` to route requests via the backend proxy.
-- **Deprecated Endpoint Cleanup**: Removed monolithic `app/app/api/ai-feedback/route.ts` (replaced by direct ZeroClaw WebSocket connection).
+### Layer 4 — Model Inference
 
-### 4. Frontend UI & Hooks Integration
-- **`Dashboard.tsx` & `AIFeedback.tsx`**: Refactored UI components to consume streamable AI WebSocket events and microservice-backed API endpoints.
-- **Hooks & Auth**: Updated `useRealtimeProgress`, `useAchievements`, `useProfileAnalytics`, `challenges.ts`, and `auth.ts`.
-- **Localization**: Added missing translation keys to `en.json` and `pt.json`.
+- Routes every Gemini, DeepSeek, and Ollama invocation through `model.inference`.
+- Records inference purpose, provider, model, parameters, sanitized input/output, status, and GenAI semantic attributes.
+- Captures native input, output, total, and cached token counts when supplied by the provider.
+- Leaves unavailable token counts and costs unset rather than estimating them.
 
-### 5. Build, Git & DevOps Enhancements
-- **`.gitignore` & `.sqlx` Fix**: Added `.sqlx/` rules to `.gitignore` and untracked cached queries to fix environment compilation failures.
-- **Makefiles**: Updated root [`Makefile`](file:///home/cabozzz/dev/CyberCompass/Makefile) and [`backend/Makefile`](file:///home/cabozzz/dev/CyberCompass/backend/Makefile) with clean targets for running database microservice, AI microservice, and frontend concurrently.
-- **Container Orchestration**: Updated `docker-compose.yml` for unified microservice execution.
+## Langfuse Integration
 
----
+- Added a single observability module responsible for configuration, OpenTelemetry provider initialization, OTLP export, tracing subscriber composition, sanitization, and shutdown.
+- Uses batched OTLP over HTTP/protobuf with Basic authentication and Langfuse ingestion version 4.
+- Uses Rustls for HTTPS transport. Both `reqwest-blocking-client` and `reqwest-rustls` are explicitly enabled to prevent runtime `HTTP export failed: network error` failures.
+- Flushes pending spans during graceful service shutdown.
+- Fails open when tracing is disabled, credentials are absent, exporter setup fails, or Langfuse is temporarily unavailable.
 
-## 🛡️ Security Audit & Vulnerability Fixes
+## Privacy and Safety
 
-- Upgraded `next-auth` to `^4.24.11` (resolving peer conflicts with React 19 / Next.js 15).
-- Enforced strict dependency overrides in `package.json` for `jose`, `jsonwebtoken`, `nodemailer`, `postcss`, `typeorm`, `uuid`, and `xml2js`.
-- **Status**: `npm audit` reports **0 vulnerabilities**.
+- Redacts email addresses, phone numbers, IP addresses, URLs, bearer tokens, API keys, and token-like credentials before export.
+- Truncates observation content to a configurable limit between 256 and 32,000 characters; the default is 4,000.
+- Adds SHA-256 hashes and original character counts for correlation without retaining the complete source value.
+- Sanitizes provider errors before assigning them to telemetry status fields.
+- Does not propagate `user_id` because the AI WebSocket does not currently authenticate end-user identity.
+- Keeps all Langfuse and LLM credentials in ignored `.env` files.
 
----
+## Provider Changes
 
-## 🚦 Verification and Status
+- Added a shared `LlmOutput` response containing streamed chunks and optional `TokenUsage`.
+- Gemini parses `usageMetadata` token fields.
+- DeepSeek parses prompt, completion, total, and prompt-cache-hit token fields.
+- Ollama parses prompt evaluation and output evaluation counts.
+- Added provider response fixtures covering usage extraction.
 
-| Component | Status | Command / Test |
-| :--- | :--- | :--- |
-| **`backend/database-service`** | ✅ Passed (0 errors) | `cargo check` |
-| **`backend/ai-service`** | ✅ Passed (0 errors) | `cargo check` |
-| **Next.js Frontend Type Check** | ✅ Passed (0 errors) | `npx tsc --noEmit` |
-| **Security Audit** | ✅ Passed (0 vulnerabilities) | `npm audit` |
-| **Git Working Tree** | ✅ Clean | `git status` |
+## Configuration
+
+```env
+LANGFUSE_ENABLED=true
+LANGFUSE_OTLP_ENDPOINT=https://cloud.langfuse.com/api/public/otel/v1/traces
+LANGFUSE_PUBLIC_KEY=pk-lf-YOUR_PUBLIC_KEY
+LANGFUSE_SECRET_KEY=sk-lf-YOUR_SECRET_KEY
+LANGFUSE_ENVIRONMENT=development
+LANGFUSE_RELEASE=local
+LANGFUSE_CONTENT_MAX_CHARS=4000
+```
+
+The Docker Compose AI service forwards the same variables. Langfuse remains disabled by default unless it is explicitly enabled and both credentials are present.
+
+## Contributor Guidance
+
+- Updated `AGENTS.md` to require the same four-layer hierarchy for every future AI feature.
+- Added a mandatory Serena workflow for every user story and feature: consult relevant memories before implementation and document durable results through Serena MCP at completion.
+- Refreshed the Serena core, conventions, commands, completion, technology-stack, and roadmap memories to describe the current three-service architecture instead of the retired Next.js monolith.
+- Documented the architecture, privacy rules, provider usage contract, TLS requirement, and verification workflow in Serena memory `architecture/ai_observability`.
+
+## Verification
+
+| Check | Result |
+|---|---:|
+| `cd backend/ai-service && cargo test` | 12 passed |
+| `cd backend/ai-service && cargo check` | Passed |
+| Rustls exporter feature inspection | Passed |
+| Authenticated Langfuse OTLP connectivity | HTTP 200 |
+| `git diff --check` | Passed |
+
+Tests cover content redaction, truncation, stable hashing, provider usage parsing, existing orchestrator JSON parsing, deterministic scoring, mediator constraints, and participant disengagement behavior.
+
+## Commits
+
+- `feat(ai): add four-layer Langfuse observability`
+- `build(ai): configure Langfuse OTLP export`
+- `docs(ai): document observability architecture`
+- `docs(project): refresh Serena architecture memories`

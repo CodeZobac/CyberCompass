@@ -1,8 +1,22 @@
+pub mod deepseek;
 pub mod gemini;
 pub mod ollama;
-pub mod deepseek;
 
 use std::env;
+
+#[derive(Clone, Debug, Default)]
+pub struct TokenUsage {
+    pub input: Option<u64>,
+    pub output: Option<u64>,
+    pub total: Option<u64>,
+    pub cached: Option<u64>,
+}
+
+#[derive(Clone, Debug)]
+pub struct LlmOutput {
+    pub chunks: Vec<String>,
+    pub usage: TokenUsage,
+}
 
 const SYSTEM_PROMPT: &str = "\
 I am Cyber Compass, a cyber ethics educator and mentor. My role is to evaluate your response \
@@ -64,20 +78,39 @@ impl LlmProvider {
         }
     }
 
-    pub async fn generate_streaming(
-        &self,
-        prompt: &str,
-        locale: &str,
-    ) -> Result<Vec<String>, Box<dyn std::error::Error + Send + Sync>> {
-        let system_prompt = build_system_prompt(locale);
+    pub fn provider_name(&self) -> &'static str {
         match self {
-            LlmProvider::Gemini(cfg) => gemini::generate(cfg, &system_prompt, prompt).await,
-            LlmProvider::Ollama(cfg) => ollama::generate(cfg, &system_prompt, prompt).await,
-            LlmProvider::DeepSeek(cfg) => deepseek::generate(cfg, &system_prompt, prompt).await,
+            LlmProvider::Gemini(_) => "gemini",
+            LlmProvider::Ollama(_) => "ollama",
+            LlmProvider::DeepSeek(_) => "deepseek",
         }
     }
 
-    pub async fn generate_with_system(&self, system_prompt: &str, prompt: &str) -> Result<Vec<String>, Box<dyn std::error::Error + Send + Sync>> {
+    pub fn model_name(&self) -> &str {
+        match self {
+            LlmProvider::Gemini(cfg) => &cfg.model,
+            LlmProvider::Ollama(cfg) => &cfg.model,
+            LlmProvider::DeepSeek(cfg) => &cfg.model,
+        }
+    }
+
+    pub fn model_parameters(&self) -> serde_json::Value {
+        match self {
+            LlmProvider::Gemini(_) => {
+                serde_json::json!({"temperature":0.7,"top_p":0.9,"max_output_tokens":1024})
+            }
+            LlmProvider::Ollama(_) => serde_json::json!({"stream":false}),
+            LlmProvider::DeepSeek(_) => {
+                serde_json::json!({"temperature":0.8,"max_tokens":1024,"thinking":"disabled"})
+            }
+        }
+    }
+
+    pub async fn generate_with_system(
+        &self,
+        system_prompt: &str,
+        prompt: &str,
+    ) -> Result<LlmOutput, Box<dyn std::error::Error + Send + Sync>> {
         match self {
             LlmProvider::Gemini(cfg) => gemini::generate(cfg, system_prompt, prompt).await,
             LlmProvider::Ollama(cfg) => ollama::generate(cfg, system_prompt, prompt).await,
@@ -86,7 +119,7 @@ impl LlmProvider {
     }
 }
 
-fn build_system_prompt(locale: &str) -> String {
+pub(crate) fn build_system_prompt(locale: &str) -> String {
     let lang_instruction = match locale {
         "pt" => "\nIMPORTANT: Your entire response MUST be in Portuguese.",
         "en" => "\nIMPORTANT: Your entire response MUST be in English.",

@@ -1,3 +1,4 @@
+use super::{LlmOutput, TokenUsage};
 use std::env;
 
 pub struct OllamaConfig {
@@ -17,6 +18,10 @@ impl OllamaConfig {
 #[derive(Deserialize)]
 struct OllamaResponse {
     response: String,
+    #[serde(default)]
+    prompt_eval_count: Option<u64>,
+    #[serde(default)]
+    eval_count: Option<u64>,
 }
 
 use serde::Deserialize;
@@ -25,7 +30,7 @@ pub async fn generate(
     cfg: &OllamaConfig,
     system_prompt: &str,
     user_prompt: &str,
-) -> Result<Vec<String>, Box<dyn std::error::Error + Send + Sync>> {
+) -> Result<LlmOutput, Box<dyn std::error::Error + Send + Sync>> {
     let url = format!("{}/api/generate", cfg.host);
 
     let body = serde_json::json!({
@@ -45,9 +50,19 @@ pub async fn generate(
     }
 
     let ollama: OllamaResponse = resp.json().await?;
-    let full_text = ollama.response;
-
-    Ok(chunk_text(&full_text))
+    let total = ollama
+        .prompt_eval_count
+        .zip(ollama.eval_count)
+        .map(|(input, output)| input + output);
+    Ok(LlmOutput {
+        chunks: chunk_text(&ollama.response),
+        usage: TokenUsage {
+            input: ollama.prompt_eval_count,
+            output: ollama.eval_count,
+            total,
+            cached: None,
+        },
+    })
 }
 
 fn chunk_text(text: &str) -> Vec<String> {
@@ -57,4 +72,18 @@ fn chunk_text(text: &str) -> Vec<String> {
         .chunks(chunk_size)
         .map(|chunk| chunk.join(" "))
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_usage_metadata() {
+        let response: OllamaResponse =
+            serde_json::from_str(r#"{"response":"ok","prompt_eval_count":8,"eval_count":3}"#)
+                .unwrap();
+        assert_eq!(response.prompt_eval_count, Some(8));
+        assert_eq!(response.eval_count, Some(3));
+    }
 }
