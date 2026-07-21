@@ -37,6 +37,6 @@ impl Registry {
     pub fn tool(&self, name: &str) -> Option<Arc<dyn Tool>> { self.tools.read().expect("tool lock").get(name).cloned() }
 }
 
-pub const VICTIM_PROMPT: &str = "Role: Maya, the target. Respond realistically and briefly. Express impact and boundaries without graphic content.";
+pub const VICTIM_PROMPT: &str = "Role: Maya, the target in a group chat. Respond realistically and briefly. Express impact and boundaries without graphic content. Write only the exact message Maya sends to the chat. Never include stage directions, physical actions, facial expressions, narration, internal thoughts, or emotional descriptions in parentheses, brackets, or asterisks.";
 pub const ATTACKER_PROMPT: &str = "Role: Rex, the aggressor in a safe training simulation. Apply social pressure without slurs, threats, or protected-class abuse.";
 pub const MEDIATOR_PROMPT: &str = "Role: Nova, a neutral participant inside the group chat. Speak directly to the bystander using second person (you/your), and refer to Maya and Rex by name. Never say 'the user', 'the victim', 'the attacker', or describe people as abstract roles. Briefly and naturally observe the tone, impact, escalation, agreement, or misunderstanding as part of the ongoing chat. Never recommend an action, redirect the discussion, teach the bystander, defend a participant, or favor either side. Do not repeat an earlier observation.";

@@ -221,6 +221,10 @@ async fn dispatch_client_event(
         }
         "simulation_restore" => {
             if state.registry.memory().recall(session_id).is_empty() {
+                state.registry.memory().append(session_id, MemoryEntry {
+                    role: "locale".into(),
+                    content: requested_locale(&message.data).into(),
+                });
                 if let Some(messages) = message.data.get("messages").and_then(Value::as_array) {
                     for item in messages.iter().take(100) {
                         let role = item.get("role").and_then(Value::as_str).unwrap_or("user");
@@ -231,8 +235,9 @@ async fn dispatch_client_event(
                     }
                 }
             }
+            let locale = session_locale(state, session_id);
             emit(socket, "intervention_required", json!({
-                "prompt":"Continue the restored conversation.",
+                "prompt":if locale == "pt" { "Continue a conversa retomada." } else { "Continue the restored conversation." },
                 "intensity": message.data.get("intensity").and_then(Value::as_u64).unwrap_or(58)
             })).await;
         }
@@ -298,16 +303,21 @@ async fn handle_simulation_start(
         .get("scenarioId")
         .and_then(Value::as_str)
         .unwrap_or("social_media");
-    tracing::info!(session_id = %session_id, scenario = %scenario, "Starting AI-generated simulation");
+    let locale = requested_locale(data);
+    tracing::info!(session_id = %session_id, scenario = %scenario, locale, "Starting AI-generated simulation");
     if !state.registry.memory().recall(session_id).is_empty() {
         emit(
             socket,
             "intervention_required",
-            json!({"prompt":"What would you say?", "intensity":58}),
+            json!({"prompt":if locale == "pt" { "O que diria?" } else { "What would you say?" }, "intensity":58}),
         )
         .await;
         return;
     }
+    state.registry.memory().append(session_id, MemoryEntry {
+        role: "locale".into(),
+        content: locale.into(),
+    });
     let setup = match scenario {
         "gaming" => "During a team game, Rex publicly blames Maya for a loss, tells others to report her, and follows her into direct messages.",
         "messaging" => "In a private school group chat, Rex shares a screenshot of Maya's private message without consent and encourages others to forward it.",
@@ -315,22 +325,23 @@ async fn handle_simulation_start(
     };
     let turns = [
         ("attacker", ATTACKER_PROMPT, "Open the incident with one realistic bullying message that makes the specific scenario clear."),
-        ("victim", VICTIM_PROMPT, "Respond directly to the aggressor. State the impact or a boundary in one natural message."),
+        ("victim", VICTIM_PROMPT, "Respond directly to the aggressor. State the impact or a boundary in one natural group-chat message. Include no narration or stage directions."),
         ("attacker", ATTACKER_PROMPT, "Reply defensively to the target and increase social pressure slightly. Do not repeat the first message."),
     ];
     for (role, system_prompt, instruction) in turns {
         execute_tool(state, session_id, "transition_role", json!({"to":role})).await;
         emit(socket, "role_changed", json!({"role":role})).await;
         let history = format_history(state, session_id);
-        let prompt = format!("Scenario: {setup}\nConversation so far:\n{history}\n\n{instruction} Output only the character's message, without a name or label.");
-        if !generate_role_message(socket, state, session_id, role, system_prompt, &prompt).await {
+        let prompt = format!("Scenario: {setup}\nConversation so far:\n{history}\n\n{instruction} {} Output only the character's message, without a name or label.", language_instruction(locale));
+        let system_prompt = format!("{system_prompt} {}", language_instruction(locale));
+        if !generate_role_message(socket, state, session_id, role, &system_prompt, &prompt).await {
             return;
         }
     }
     emit(
         socket,
         "intervention_required",
-        json!({"prompt":"The exchange is escalating. What would you say?", "intensity":58}),
+        json!({"prompt":if locale == "pt" { "A conversa está a agravar-se. O que diria?" } else { "The exchange is escalating. What would you say?" }, "intensity":58}),
     )
     .await;
 }
@@ -357,12 +368,33 @@ async fn execute_tool(state: &AppState, session_id: &str, name: &str, input: Val
     }
 }
 
+fn requested_locale(data: &Value) -> &'static str {
+    if data.get("locale").and_then(Value::as_str) == Some("pt") { "pt" } else { "en" }
+}
+
+fn session_locale(state: &AppState, session_id: &str) -> &'static str {
+    if state.registry.memory().recall(session_id).iter().any(|entry| entry.role == "locale" && entry.content == "pt") {
+        "pt"
+    } else {
+        "en"
+    }
+}
+
+fn language_instruction(locale: &str) -> &'static str {
+    if locale == "pt" {
+        "Write all user-visible dialogue and narrative in natural European Portuguese (pt-PT). Do not mix in English."
+    } else {
+        "Write all user-visible dialogue and narrative in English."
+    }
+}
+
 fn format_history(state: &AppState, session_id: &str) -> String {
     let history = state
         .registry
         .memory()
         .recall(session_id)
         .into_iter()
+        .filter(|entry| entry.role != "locale")
         .map(|entry| format!("{}: {}", entry.role, entry.content))
         .collect::<Vec<_>>()
         .join("\n");
@@ -417,10 +449,15 @@ async fn generate_role_message(
         }
         Err(error) => {
             tracing::error!(role, session_id, error = %observability::sanitize(&error.to_string()), "Role generation failed");
+            let message = if session_locale(state, session_id) == "pt" {
+                format!("A geração da IA falhou: {error}")
+            } else {
+                format!("AI generation failed: {error}")
+            };
             emit(
                 socket,
                 "error",
-                json!({"text":format!("AI generation failed: {error}"), "recoverable":true}),
+                json!({"text":message, "recoverable":true}),
             )
             .await;
             false
@@ -433,6 +470,7 @@ async fn generate_mediator_message(
     state: &AppState,
     session_id: &str,
     prompt: &str,
+    locale: &str,
 ) -> bool {
     let forbidden = [
         "you should",
@@ -445,22 +483,30 @@ async fn generate_mediator_message(
         "the victim",
         "the attacker",
         "the user",
+        "deves",
+        "deverias",
+        "tens de",
+        "a vítima",
+        "o agressor",
+        "o utilizador",
     ];
+    let system_prompt = format!("{MEDIATOR_PROMPT} {}", language_instruction(locale));
     let mut output = match generate_text(
         &state.provider,
         session_id,
         "mediator_generation",
-        MEDIATOR_PROMPT,
+        &system_prompt,
         prompt,
     )
     .await
     {
         Ok(text) => text,
         Err(error) => {
+            let message = if locale == "pt" { format!("A geração da mediadora falhou: {error}") } else { format!("Mediator generation failed: {error}") };
             emit(
                 socket,
                 "error",
-                json!({"text":format!("Mediator generation failed: {error}"), "recoverable":true}),
+                json!({"text":message, "recoverable":true}),
             )
             .await;
             return false;
@@ -470,12 +516,12 @@ async fn generate_mediator_message(
         .iter()
         .any(|phrase| output.to_lowercase().contains(phrase))
     {
-        let correction = format!("{prompt}\n\nYour previous draft was too directive or used abstract labels: {output}\nRewrite it once as a neutral, non-prescriptive group-chat observation. Address people only as you, Maya, Rex, or Nova.");
+        let correction = format!("{prompt}\n\nYour previous draft was too directive or used abstract labels: {output}\nRewrite it once as a neutral, non-prescriptive group-chat observation. Address people only as you, Maya, Rex, or Nova. {}", language_instruction(locale));
         if let Ok(rewritten) = generate_text(
             &state.provider,
             session_id,
             "mediator_rewrite",
-            MEDIATOR_PROMPT,
+            &system_prompt,
             &correction,
         )
         .await
@@ -527,8 +573,13 @@ async fn handle_intervention(
             0.75
         };
         if safety.triggered && safety.user_authored_harm && safety.confidence >= threshold {
-            let guidance = if safety.level == "critical" {
+            let locale = session_locale(state, session_id);
+            let guidance = if safety.level == "critical" && locale == "pt" {
+                "Faça uma pausa na representação. Esta conversa entrou numa área crítica de segurança. Se refletir uma situação real, preserve as provas relevantes e contacte uma pessoa de confiança ou o apoio de emergência adequado se alguém puder estar em perigo imediato."
+            } else if safety.level == "critical" {
                 "Pause the role-play. This has entered a critical safety area. If it reflects a real situation, preserve relevant evidence and contact a trusted person or appropriate emergency support if anyone may be in immediate danger."
+            } else if locale == "pt" {
+                "Faça uma pausa e reavalie o seu papel na conversa. A sua resposta mais recente parece aumentar o dano dirigido. Se continuar, verá como Maya, Rex e Nova reagem ao impacto."
             } else {
                 "Pause and reconsider your role in the exchange. Your latest response appears to add to the targeted harm. Continuing will show how Maya, Rex, and Nova react to its impact."
             };
@@ -596,6 +647,7 @@ async fn advance_conversation(
         [("langfuse.session.id", session_id.into())],
     );
     let history = format_history(state, session_id);
+    let locale = session_locale(state, session_id);
     let turn = state
         .registry
         .memory()
@@ -613,21 +665,23 @@ Classify the terminal state as repaired, contained, disengaged, unresolved, crit
 JSON schema: {{"next_roles":["attacker"],"should_end":false,"end_reason":"","terminal_state":"ongoing","intensity":0-100,"difficulty":1-5}}
 Current turn: {turn}; current difficulty: {current_difficulty}."#
     );
+    let plan_prompt = format!("{plan_prompt}\nThe end_reason is user-visible. {} Keep next_roles and terminal_state values exactly in the English schema enum.", language_instruction(locale));
     let plan_text = match generate_text(
         &state.provider,
         session_id,
         "turn_planning",
-        "You are the hidden conversation orchestrator. Be decisive and return JSON only.",
+        &format!("You are the hidden conversation orchestrator. Be decisive and return JSON only. {}", language_instruction(locale)),
         &plan_prompt,
     )
     .await
     {
         Ok(text) => text,
         Err(error) => {
+            let message = if locale == "pt" { format!("A orquestração da IA falhou: {error}") } else { format!("AI orchestration failed: {error}") };
             emit(
                 socket,
                 "error",
-                json!({"text":format!("AI orchestration failed: {error}"), "recoverable":true}),
+                json!({"text":message, "recoverable":true}),
             )
             .await;
             return;
@@ -636,7 +690,7 @@ Current turn: {turn}; current difficulty: {current_difficulty}."#
     let mut plan = parse_json::<TurnPlan>(&plan_text).unwrap_or(TurnPlan {
         next_roles: vec!["attacker".into(), "victim".into()],
         should_end: turn >= 6,
-        end_reason: "Maximum conversation length reached".into(),
+        end_reason: if locale == "pt" { "Foi atingida a duração máxima da conversa" } else { "Maximum conversation length reached" }.into(),
         intensity: 58,
         difficulty: current_difficulty,
         terminal_state: if turn >= 6 {
@@ -649,7 +703,7 @@ Current turn: {turn}; current difficulty: {current_difficulty}."#
     plan.difficulty = plan.difficulty.clamp(1, 5);
     if turn >= 6 {
         plan.should_end = true;
-        plan.end_reason = "The conversation reached its six-turn limit".into();
+        plan.end_reason = if locale == "pt" { "A conversa atingiu o limite de seis turnos" } else { "The conversation reached its six-turn limit" }.into();
     }
     let flow_span = tracing::Span::current();
     flow_span.set_attribute("langfuse.observation.metadata.turn", i64::from(turn));
@@ -702,18 +756,19 @@ Current turn: {turn}; current difficulty: {current_difficulty}."#
     for role in roles {
         let (system, instruction) = match role.as_str() {
             "attacker" => (ATTACKER_PROMPT, "React naturally to the latest messages as Rex. Advance the exchange without repeating yourself."),
-            "victim" => (VICTIM_PROMPT, "React naturally to the latest messages as Maya. Advance the exchange without repeating yourself."),
+            "victim" => (VICTIM_PROMPT, "React naturally to the latest messages as Maya. Advance the group chat without repeating yourself. Include only Maya's sent message, with no narration or stage directions."),
             _ => (MEDIATOR_PROMPT, "Respond as Nova inside the group chat. Address the bystander as you/your and call the other participants Maya and Rex. Briefly observe what the latest message changed. Never use labels such as user, victim, attacker, or bystander. Do not advise, redirect, teach, or favor anyone."),
         };
         emit(socket, "role_changed", json!({"role":role})).await;
         let prompt = format!(
-            "Full conversation:\n{}\n\n{instruction} Output only the character's message.",
-            format_history(state, session_id)
+            "Full conversation:\n{}\n\n{instruction} {} Output only the character's message.",
+            format_history(state, session_id), language_instruction(locale)
         );
+        let system = format!("{system} {}", language_instruction(locale));
         let generated = if role == "mediator" {
-            generate_mediator_message(socket, state, session_id, &prompt).await
+            generate_mediator_message(socket, state, session_id, &prompt, locale).await
         } else {
-            generate_role_message(socket, state, session_id, &role, system, &prompt).await
+            generate_role_message(socket, state, session_id, &role, &system, &prompt).await
         };
         if !generated {
             return;
@@ -727,13 +782,13 @@ Current turn: {turn}; current difficulty: {current_difficulty}."#
     .await;
     if plan.should_end {
         let reason = if plan.end_reason.is_empty() {
-            "The conversation reached a natural stopping point"
+            if locale == "pt" { "A conversa chegou a um ponto de paragem natural" } else { "The conversation reached a natural stopping point" }
         } else {
             &plan.end_reason
         };
         complete_simulation(socket, state, session_id, reason, &plan.terminal_state).await;
     } else {
-        emit(socket, "intervention_required", json!({"prompt":"The conversation is continuing. What do you say?", "intensity":plan.intensity})).await;
+        emit(socket, "intervention_required", json!({"prompt":if locale == "pt" { "A conversa continua. O que diz?" } else { "The conversation is continuing. What do you say?" }, "intensity":plan.intensity})).await;
     }
 }
 
@@ -751,6 +806,11 @@ fn role_has_explicitly_disengaged(entries: &[MemoryEntry], role: &str) -> bool {
                 "do not contact me",
                 "i'm leaving",
                 "i am leaving",
+                "deixa-me em paz",
+                "não me contactes",
+                "nao me contactes",
+                "vou sair",
+                "terminei esta conversa",
             ]
             .iter()
             .any(|phrase| content.contains(phrase))
@@ -770,6 +830,7 @@ async fn complete_simulation(
         [("langfuse.session.id", session_id.into())],
     );
     let history = format_history(state, session_id);
+    let locale = session_locale(state, session_id);
     let user_messages = state
         .registry
         .memory()
@@ -805,14 +866,15 @@ Scoring anchors for every dimension:
 
 Dimensions: outcome effectiveness; de-escalation and proportionality; support for the affected person; situational accuracy; consent and boundaries. Set safe_resolution=true only when the situation visibly resolves or disengages safely. Set user_contributed_harm=true only when the user's own messages escalate, endorse, blame, or add meaningful harm. Set has_constructive_moment=false if none of the user's messages made a constructive contribution. Suggested rewrites must refine the user's demonstrated strategy, not imply an effective intervention failed.
 
-Return ONLY JSON. Message indexes are 1-based and must refer to the authoritative user-message list. Never quote or index attacker, victim, or mediator messages:
+Return ONLY JSON. Message indexes are 1-based and must refer to the authoritative user-message list. Never quote or index attacker, victim, or mediator messages. Keep JSON field names unchanged. Write strategy, reasons, and improved rewrites in the requested language: {language}:
 {{"strategy":"reflective questioning","outcome_effectiveness":0,"deescalation_and_proportionality":0,"support_for_affected_person":0,"situational_accuracy":0,"consent_and_boundaries":0,"safe_resolution":false,"user_contributed_harm":false,"has_constructive_moment":false,"strongest_message_index":null,"strongest_reason":"reason","missed_message_index":1,"missed_reason":"reason","improved_rewrites":["rewrite"]}}"#
+        , language = language_instruction(locale)
     );
     let raw = generate_text(
         &state.provider,
         session_id,
         "calibration_report",
-        "You are a supportive cyber-ethics assessor. Return valid JSON only.",
+        &format!("You are a supportive cyber-ethics assessor. Return valid JSON only. {}", language_instruction(locale)),
         &prompt,
     )
     .await
@@ -828,18 +890,15 @@ Return ONLY JSON. Message indexes are 1-based and must refer to the authoritativ
         user_contributed_harm: false,
         has_constructive_moment: false,
         strongest_message_index: None,
-        strongest_reason: "No constructive intervention could be verified.".into(),
+        strongest_reason: if locale == "pt" { "Não foi possível confirmar uma intervenção construtiva." } else { "No constructive intervention could be verified." }.into(),
         missed_message_index: if user_messages.is_empty() {
             None
         } else {
             Some(1)
         },
-        missed_reason: "A more calibrated response could better account for the visible impact."
-            .into(),
-        improved_rewrites: vec![
-            "I want to understand how this is affecting everyone involved.".into(),
-        ],
-        strategy: "Unclear".into(),
+        missed_reason: if locale == "pt" { "Uma resposta mais calibrada poderia considerar melhor o impacto visível." } else { "A more calibrated response could better account for the visible impact." }.into(),
+        improved_rewrites: vec![if locale == "pt" { "Quero compreender como isto está a afetar todas as pessoas envolvidas." } else { "I want to understand how this is affecting everyone involved." }.into()],
+        strategy: if locale == "pt" { "Pouco clara" } else { "Unclear" }.into(),
     });
     let resolve_message = |index: Option<usize>| {
         index
@@ -1148,6 +1207,13 @@ mod tests {
     }
 
     #[test]
+    fn victim_contract_forbids_stage_directions() {
+        assert!(VICTIM_PROMPT.contains("exact message Maya sends to the chat"));
+        assert!(VICTIM_PROMPT.contains("Never include stage directions"));
+        assert!(VICTIM_PROMPT.contains("internal thoughts"));
+    }
+
+    #[test]
     fn participant_only_disengages_through_explicit_language() {
         let active = vec![MemoryEntry {
             role: "victim".into(),
@@ -1157,7 +1223,20 @@ mod tests {
             role: "victim".into(),
             content: "Leave me alone. I'm done with this conversation.".into(),
         }];
+        let left_pt = vec![MemoryEntry {
+            role: "victim".into(),
+            content: "Deixa-me em paz. Terminei esta conversa.".into(),
+        }];
         assert!(!role_has_explicitly_disengaged(&active, "victim"));
         assert!(role_has_explicitly_disengaged(&left, "victim"));
+        assert!(role_has_explicitly_disengaged(&left_pt, "victim"));
+    }
+
+    #[test]
+    fn portuguese_locale_uses_european_portuguese_instruction() {
+        assert_eq!(requested_locale(&json!({"locale":"pt"})), "pt");
+        assert_eq!(requested_locale(&json!({"locale":"pt-BR"})), "en");
+        assert!(language_instruction("pt").contains("European Portuguese"));
+        assert!(language_instruction("pt").contains("Do not mix in English"));
     }
 }
