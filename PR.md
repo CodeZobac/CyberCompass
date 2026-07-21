@@ -29,6 +29,7 @@ Learners can complete fictional disinformation feeds of 3, 5, or 8 posts, receiv
 - Cyberbullying completion remains retryable and persists aggregate results even when sensitive report encryption is unavailable.
 - Cyberbullying resume state is encrypted when a valid key is configured; locale-mismatched sessions are not resumed into the wrong language.
 - Maya and other role output is constrained to group-chat messages. Maya's prompt explicitly forbids stage directions, narration, physical actions, facial expressions, and internal thoughts.
+- Rex remains confrontational, defensive, mocking, and socially pressuring, while strong or uncensored profanity is forbidden; emphasis is limited to mild, softened, or partially censored expressions.
 - The cyberbullying intervention field sends with Enter, keeps Shift+Enter for new lines, and respects IME composition.
 
 ## Localized Online Experience
@@ -88,7 +89,7 @@ Docker Compose requires `PROGRESS_ENCRYPTION_KEY`. Secrets remain in ignored env
 |---|---:|
 | `cd app && npx tsc --noEmit` | Passed |
 | `jq empty app/messages/en.json app/messages/pt.json` | Passed |
-| `cd backend/ai-service && cargo test` | 18 passed |
+| `cd backend/ai-service && cargo test` | 19 passed |
 | `cd backend/ai-service && cargo check` | Passed |
 | `cd backend/database-service && cargo test` | 7 passed |
 | `cd backend/database-service && cargo check` | Passed with existing dead-code warnings |
@@ -104,6 +105,8 @@ Docker Compose requires `PROGRESS_ENCRYPTION_KEY`. Secrets remain in ignored env
 - `feat(ai): localize cyberbullying roleplay`
 - `feat(simulation): secure resumable progress`
 - `docs(pr): refresh branch delivery notes`
+- `feat(ai): soften Rex profanity`
+- `docs(pr): finalize Rex tone guidance`
 
 ## Reviewer Notes
 
