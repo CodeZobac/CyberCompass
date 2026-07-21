@@ -32,6 +32,15 @@
 - Targeted Next lint for dashboard, both simulations, and profile dashboard
 - JSON catalogs and `git diff --check`
 
+## Cyberbullying localization and secure resume
+- The cyberbullying UI uses the `cyberbullyingSimulation` next-intl namespace in both English and European Portuguese. Stable scenario, role, safety, and terminal-state identifiers remain language-neutral and are translated only for display.
+- `simulation_start` and `simulation_restore` carry `locale`; the AI service stores it as non-transcript session metadata, excludes that metadata from model-visible history, and applies it to role dialogue, safety guidance, orchestration reasons, error feedback, and calibration narrative/fallbacks.
+- AI participant output is group-chat-only. In particular, Maya's contract forbids stage directions, physical actions, facial expressions, narration, internal thoughts, and emotional descriptions in parentheses, brackets, or asterisks.
+- The intervention textarea sends with Enter, preserves Shift+Enter for a newline, and does not submit while an IME composition is active.
+- The active cyberbullying-session response includes its stored locale. The frontend resumes only when it matches the route locale; creating the replacement session abandons a mismatched active session through the existing one-active-session behavior.
+- Invalid or absent encryption configuration returns HTTP 503 for resumable-state operations instead of an opaque 500. Completion still discards sensitive calibration detail and persists aggregates when encryption is unavailable.
+- Local direct runs load the ignored `backend/database-service/.env`. Docker Compose requires `PROGRESS_ENCRYPTION_KEY` and accepts `PROGRESS_ENCRYPTION_KEY_VERSION` (default 1). Generate a key with `openssl rand -base64 32`; never commit or record its value.
+
 ## Operational note
-- Restart the database service after code changes; an older process on port 8080 will continue serving the old route table and analytics until restarted.
-- Configure a base64-encoded 32-byte `PROGRESS_ENCRYPTION_KEY` to retain encrypted cyberbullying calibration detail. Aggregate scores remain durable without it.
+- Restart both database and AI services after these changes; an older process will keep the old state-error mapping or English-only WebSocket behavior.
+- Configure a base64-encoded 32-byte `PROGRESS_ENCRYPTION_KEY` to retain encrypted cyberbullying state and calibration detail. Aggregate completion scores remain durable without it.

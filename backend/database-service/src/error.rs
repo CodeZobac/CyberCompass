@@ -13,6 +13,7 @@ pub enum ServerError {
     NotFound(String),
     Conflict(String),
     Gone(String),
+    ServiceUnavailable(String),
     Internal(String),
 }
 
@@ -30,6 +31,7 @@ impl IntoResponse for ServerError {
             ServerError::NotFound(msg) => (StatusCode::NOT_FOUND, msg),
             ServerError::Conflict(msg) => (StatusCode::CONFLICT, msg),
             ServerError::Gone(msg) => (StatusCode::GONE, msg),
+            ServerError::ServiceUnavailable(msg) => (StatusCode::SERVICE_UNAVAILABLE, msg),
             ServerError::Internal(msg) => {
                 tracing::error!("Internal server error: {}", msg);
                 (StatusCode::INTERNAL_SERVER_ERROR, "Internal server error".into())

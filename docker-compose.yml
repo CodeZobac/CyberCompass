@@ -58,6 +58,8 @@ services:
     environment:
       - DATABASE_URL=postgresql://postgres:postgres@supabase-db:5432/postgres
       - JWT_SECRET=${JWT_SECRET:-change-me-in-production}
+      - PROGRESS_ENCRYPTION_KEY=${PROGRESS_ENCRYPTION_KEY:?Set PROGRESS_ENCRYPTION_KEY to a base64-encoded 32-byte key}
+      - PROGRESS_ENCRYPTION_KEY_VERSION=${PROGRESS_ENCRYPTION_KEY_VERSION:-1}
       - RUST_LOG=info
     depends_on:
       - supabase-db

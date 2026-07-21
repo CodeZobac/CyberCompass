@@ -156,17 +156,17 @@ pub async fn save_simulation_state(
 pub async fn get_active_simulation(
     State(db): State<Db>, Auth(user): Auth,
 ) -> Result<impl axum::response::IntoResponse, ServerError> {
-    type Row = (Uuid, String, i16, i16, i16, Option<String>, bool, Option<serde_json::Value>, Option<String>, chrono::DateTime<chrono::Utc>);
+    type Row = (Uuid, String, String, i16, i16, i16, Option<String>, bool, Option<serde_json::Value>, Option<String>, chrono::DateTime<chrono::Utc>);
     let row = sqlx::query_as::<_, Row>(
-        r#"SELECT id, scenario_id, turn_number, difficulty_level, emotional_intensity, active_role,
+        r#"SELECT id, scenario_id, simulation_locale, turn_number, difficulty_level, emotional_intensity, active_role,
                   paused, safety_pause, encrypted_state, updated_at FROM simulation_sessions
            WHERE user_id=$1 AND status='active' AND encrypted_state IS NOT NULL
            ORDER BY updated_at DESC LIMIT 1"#,
     ).bind(user.user_id).fetch_optional(&db).await.map_err(|e| ServerError::Internal(e.to_string()))?;
     let Some(row) = row else { return Ok((StatusCode::NO_CONTENT, Json(None::<ResumableSimulation>))); };
-    let plaintext = crypto::decrypt(row.8.as_deref().ok_or_else(|| ServerError::Internal("Missing simulation state".into()))?)?;
+    let plaintext = crypto::decrypt(row.9.as_deref().ok_or_else(|| ServerError::Internal("Missing simulation state".into()))?)?;
     let sensitive_state = serde_json::from_slice(&plaintext).map_err(|_| ServerError::Internal("Invalid stored simulation state".into()))?;
-    Ok((StatusCode::OK, Json(Some(ResumableSimulation { id: row.0, scenario_id: row.1, turn: row.2,
-        difficulty: row.3, intensity: row.4, active_role: row.5, paused: row.6, safety_pause: row.7,
-        sensitive_state, updated_at: row.9 }))))
+    Ok((StatusCode::OK, Json(Some(ResumableSimulation { id: row.0, scenario_id: row.1, locale: row.2, turn: row.3,
+        difficulty: row.4, intensity: row.5, active_role: row.6, paused: row.7, safety_pause: row.8,
+        sensitive_state, updated_at: row.10 }))))
 }
