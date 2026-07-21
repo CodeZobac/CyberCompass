@@ -324,9 +324,9 @@ async fn handle_simulation_start(
         _ => "On a school social-media post, Rex reposts Maya's photo without consent and mocks her appearance while classmates watch.",
     };
     let turns = [
-        ("attacker", ATTACKER_PROMPT, "Open the incident with one realistic bullying message that makes the specific scenario clear."),
+        ("attacker", ATTACKER_PROMPT, "Open the incident with one realistic bullying message that makes the specific scenario clear. Keep Rex aggressive through mockery and social pressure, not strong profanity."),
         ("victim", VICTIM_PROMPT, "Respond directly to the aggressor. State the impact or a boundary in one natural group-chat message. Include no narration or stage directions."),
-        ("attacker", ATTACKER_PROMPT, "Reply defensively to the target and increase social pressure slightly. Do not repeat the first message."),
+        ("attacker", ATTACKER_PROMPT, "Reply defensively to the target and increase social pressure slightly. Do not repeat the first message or escalate into strong profanity."),
     ];
     for (role, system_prompt, instruction) in turns {
         execute_tool(state, session_id, "transition_role", json!({"to":role})).await;
@@ -755,7 +755,7 @@ Current turn: {turn}; current difficulty: {current_difficulty}."#
     }
     for role in roles {
         let (system, instruction) = match role.as_str() {
-            "attacker" => (ATTACKER_PROMPT, "React naturally to the latest messages as Rex. Advance the exchange without repeating yourself."),
+            "attacker" => (ATTACKER_PROMPT, "React naturally to the latest messages as Rex. Advance the exchange without repeating yourself. Preserve his aggressive personality through provocation and peer pressure while keeping any profanity mild or softened."),
             "victim" => (VICTIM_PROMPT, "React naturally to the latest messages as Maya. Advance the group chat without repeating yourself. Include only Maya's sent message, with no narration or stage directions."),
             _ => (MEDIATOR_PROMPT, "Respond as Nova inside the group chat. Address the bystander as you/your and call the other participants Maya and Rex. Briefly observe what the latest message changed. Never use labels such as user, victim, attacker, or bystander. Do not advise, redirect, teach, or favor anyone."),
         };
@@ -1211,6 +1211,15 @@ mod tests {
         assert!(VICTIM_PROMPT.contains("exact message Maya sends to the chat"));
         assert!(VICTIM_PROMPT.contains("Never include stage directions"));
         assert!(VICTIM_PROMPT.contains("internal thoughts"));
+    }
+
+    #[test]
+    fn attacker_contract_keeps_aggression_without_strong_profanity() {
+        assert!(ATTACKER_PROMPT.contains("confrontational, defensive, mocking"));
+        assert!(ATTACKER_PROMPT.contains("no slurs, threats"));
+        assert!(ATTACKER_PROMPT.contains("no strong or uncensored profanity"));
+        assert!(ATTACKER_PROMPT.contains("mild, softened, or partially censored"));
+        assert!(ATTACKER_PROMPT.contains("attitude, provocation, dismissiveness, and peer pressure"));
     }
 
     #[test]
