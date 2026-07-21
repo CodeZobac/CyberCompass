@@ -1,329 +1,149 @@
-/* eslint-disable react/no-unescaped-entities */
-'use client';
+"use client";
 
-import { useState, useRef } from 'react';
-import Head from 'next/head';
-import { signIn } from 'next-auth/react';
+import { useEffect, useState } from "react";
+import { signIn } from "next-auth/react";
 
-const LoginSignupForm = () => {
-  const [isActive, setIsActive] = useState(false);
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+function getSafeCallbackUrl(): string {
+  const requestedCallback = new URLSearchParams(window.location.search).get("callbackUrl");
+  return requestedCallback?.startsWith("/") && !requestedCallback.startsWith("//")
+    ? requestedCallback
+    : "/";
+}
+
+type AuthLocale = "en" | "pt";
+
+const copy = {
+  en: {
+    secureLabel: "Secure access",
+    secureDescription: "Authentication is handled securely through your Google account.",
+    eyebrow: "Explorer sign-in",
+    title: "Continue your field training.",
+    description: "Sign in with Google to open case files, save your progress online, and continue your CyberCompass missions.",
+    error: "Google sign-in could not be started. Please try again.",
+    loading: "Opening Google…",
+    action: "Continue with Google",
+  },
+  pt: {
+    secureLabel: "Acesso seguro",
+    secureDescription: "A autenticação é processada em segurança através da sua conta Google.",
+    eyebrow: "Início de sessão do explorador",
+    title: "Continue o seu treino de campo.",
+    description: "Inicie sessão com o Google para abrir casos, guardar o seu progresso online e continuar as suas missões CyberCompass.",
+    error: "Não foi possível iniciar a sessão com o Google. Tente novamente.",
+    loading: "A abrir o Google…",
+    action: "Continuar com o Google",
+  },
+} as const;
+
+function getRequestedLocale(): AuthLocale {
+  const params = new URLSearchParams(window.location.search);
+  if (params.get("locale") === "pt") return "pt";
+  return params.get("callbackUrl")?.startsWith("/pt") ? "pt" : "en";
+}
+
+export default function SignInPage() {
   const [isLoading, setIsLoading] = useState(false);
+  const [hasError, setHasError] = useState(false);
+  const [locale, setLocale] = useState<AuthLocale>("en");
+  const t = copy[locale];
 
-  // Reference to main container for class manipulation with proper HTML type
-  const containerRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const requestedLocale = getRequestedLocale();
+    setLocale(requestedLocale);
+    document.documentElement.lang = requestedLocale;
+  }, []);
 
-  const handleRegisterClick = () => {
-    setIsActive(true);
-    // No need to manually manipulate classList since we're using React state
-    // The className in the JSX already toggles based on isActive: `${isActive ? 'active' : ''}`
+  const handleGoogleSignIn = async () => {
+    if (isLoading) return;
+    setIsLoading(true);
+    setHasError(false);
+    try {
+      await signIn("google", { callbackUrl: getSafeCallbackUrl() });
+    } catch (error) {
+      console.error("Google authentication error:", error);
+      setHasError(true);
+      setIsLoading(false);
+    }
   };
-
-  const handleLoginClick = () => {
-    setIsActive(false);
-    // No need to manually manipulate classList since we're using React state
-    // The className in the JSX already toggles based on isActive: `${isActive ? 'active' : ''}`
-  };
-
-  const handleSignIn = async () => {
-      setIsLoading(true);
-      try {
-        await signIn('google', { callbackUrl: '/' });
-      } catch (error) {
-        console.error('Authentication error:', error);
-      } finally {
-        setIsLoading(false);
-      }
-    };
 
   return (
-    <>
-      <Head>
-        <title>Login/Signup Form</title>
-        <link href='https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css' rel='stylesheet' />
-      </Head>
-      
-      <style jsx>{`
-        /* Container transitions */
-        .container {
-          position: relative;
-          width: 850px;
-          height: 550px;
-          background: #fff;
-          margin: 20px;
-          border-radius: 30px;
-          box-shadow: 0 0 30px rgba(0, 0, 0, .2);
-          overflow: hidden;
-        }
-        
-        /* Form box styling */
-        .form-box {
-          position: absolute;
-          width: 50%;
-          height: 100%;
-          background: #fff;
-          display: flex;
-          align-items: center;
-          color: #333;
-          text-align: center;
-          padding: 40px;
-          z-index: 1;
-        }
-        
-        .form-box.login {
-          right: 0;
-          transition: .6s ease-in-out;
-        }
-        
-        .form-box.register {
-          right: -50%;
-          opacity: 0;
-          transition: .6s ease-in-out;
-        }
-        
-        .container.active .form-box.login {
-          right: 50%;
-          opacity: 0;
-        }
-        
-        .container.active .form-box.register {
-          right: 50%;
-          opacity: 1;
-          transition-delay: .6s;
-        }
-        
-        /* Toggle Box Styling */
-        .toggle-box {
-          position: absolute;
-          width: 100%;
-          height: 100%;
-        }
-        
-        .toggle-box::before {
-          content: '';
-          position: absolute;
-          left: -250%;
-          width: 300%;
-          height: 100%;
-          background: #7494ec;
-          border-radius: 150px;
-          z-index: 2;
-          transition: 1.8s ease-in-out;
-        }
-        
-        .container.active .toggle-box::before {
-          left: 50%;
-        }
-        
-        /* Media Queries */
-        @media screen and (max-width: 650px) {
-          .toggle-box::before {
-            left: 0;
-            top: ${isActive ? '70%' : '-270%'};
-            width: 100%;
-            height: 300%;
-            border-radius: 20vw;
-          }
-          
-          .active .form-box {
-            right: 0;
-            bottom: 30%;
-          }
-          
-          .form-box {
-            bottom: 0;
-            width: 100%;
-            height: 70%;
-          }
-          
-          .toggle-panel {
-            width: 100%;
-            height: 30%;
-          }
-          
-          .toggle-panel.toggle-left {
-            top: 0;
-          }
-          
-          .active .toggle-panel.toggle-left {
-            left: 0;
-            top: -30%;
-          }
-          
-          .toggle-panel.toggle-right {
-            right: 0;
-            bottom: -30%;
-          }
-          
-          .active .toggle-panel.toggle-right {
-            bottom: 0;
-          }
-        }
-        
-        @media screen and (max-width: 400px) {
-          .form-box {
-            padding: 20px;
-          }
-          
-          .toggle-panel h1 {
-            font-size: 30px;
-          }
-        }
-      `}</style>
-      
-      <div className="flex justify-center items-center min-h-screen bg-gradient-to-r from-[#e2e2e2] to-[#c9d6ff]">
-        <div 
-          ref={containerRef}
-          className={`relative w-[850px] h-[550px] bg-white mx-5 rounded-[30px] shadow-md overflow-hidden container ${isActive ? 'active' : ''}`}
-        >
-          {/* Login Form */}
-          <div className="form-box login">
-            <form className="w-full">
-              <h1 className="text-4xl mb-4">Login</h1>
-              <div className="relative my-[30px]">
-                <input 
-                  type="text" 
-                  placeholder="Username" 
-                  required
-                  className="w-full py-[13px] pl-5 pr-[50px] bg-[#eee] rounded-lg border-none outline-none text-base text-gray-800 font-medium"
-                />
-                <i className='bx bxs-user absolute right-5 top-1/2 transform -translate-y-1/2 text-xl'></i>
-              </div>
-              <div className="relative my-[30px]">
-                <input 
-                  type="password" 
-                  placeholder="Password" 
-                  required
-                  className="w-full py-[13px] pl-5 pr-[50px] bg-[#eee] rounded-lg border-none outline-none text-base text-gray-800 font-medium"
-                />
-                <i className='bx bxs-lock-alt absolute right-5 top-1/2 transform -translate-y-1/2 text-xl'></i>
-              </div>
-              <div className="-mt-[15px] mb-[15px]">
-                <a href="#" className="text-sm text-gray-800">Forgot Password?</a>
-              </div>
-              <button 
-                type="submit" 
-                className="w-full h-12 bg-[#7494ec] rounded-lg shadow-sm border-none cursor-pointer text-base text-white font-semibold"
-              >
-                Login
-              </button>
-              <p className="text-sm my-[15px]">or login with social platforms</p>
-              <div className="flex justify-center">
-                <a onClick={handleSignIn} className="inline-flex p-[10px] border-2 border-[#ccc] rounded-lg text-2xl text-gray-800 mx-2">
-                  <i className='bx bxl-google'></i>
-                </a>
-                <a href="#" className="inline-flex p-[10px] border-2 border-[#ccc] rounded-lg text-2xl text-gray-800 mx-2">
-                  <i className='bx bxl-facebook'></i>
-                </a>
-                <a href="#" className="inline-flex p-[10px] border-2 border-[#ccc] rounded-lg text-2xl text-gray-800 mx-2">
-                  <i className='bx bxl-github'></i>
-                </a>
-                <a href="#" className="inline-flex p-[10px] border-2 border-[#ccc] rounded-lg text-2xl text-gray-800 mx-2">
-                  <i className='bx bxl-linkedin'></i>
-                </a>
-              </div>
-            </form>
+    <main lang={locale} className="relative grid min-h-screen place-items-center overflow-hidden bg-[#f7f5ef] bg-[linear-gradient(to_right,#0000000a_1px,transparent_1px),linear-gradient(to_bottom,#0000000a_1px,transparent_1px)] bg-[size:24px_24px] p-5 sm:p-8">
+      <div className="absolute -left-20 -top-20 size-64 rounded-full border-[34px] border-blue-500/20" />
+      <div className="absolute -bottom-20 -right-16 size-72 rotate-12 border-[34px] border-yellow-300/40" />
+
+      <section className="relative grid w-full max-w-5xl overflow-hidden border-4 border-black bg-white shadow-[10px_10px_0_0_#000] lg:grid-cols-[0.85fr_1.15fr]">
+        <div className="flex flex-col justify-between border-b-4 border-black bg-yellow-300 p-6 sm:p-9 lg:border-b-0 lg:border-r-4 lg:p-10">
+          <div>
+            {/* Native images keep this standalone auth route free from client component interop. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/logo-animated.gif"
+              alt=""
+              width={72}
+              height={72}
+              className="size-16 border-3 border-black bg-white shadow-[4px_4px_0_0_#000]"
+            />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/cyber-compass-black.svg"
+              alt="CyberCompass"
+              width={230}
+              height={88}
+              className="mt-7 w-52"
+            />
           </div>
 
-          {/* Register Form */}
-          <div 
-            className="form-box register"
-          >
-            <form className="w-full">
-              <h1 className="text-4xl mb-4">Registration</h1>
-              <div className="relative my-[30px]">
-                <input 
-                  type="text" 
-                  placeholder="Username" 
-                  required
-                  className="w-full py-[13px] pl-5 pr-[50px] bg-[#eee] rounded-lg border-none outline-none text-base text-gray-800 font-medium"
-                />
-                <i className='bx bxs-user absolute right-5 top-1/2 transform -translate-y-1/2 text-xl'></i>
-              </div>
-              <div className="relative my-[30px]">
-                <input 
-                  type="email" 
-                  placeholder="Email" 
-                  required
-                  className="w-full py-[13px] pl-5 pr-[50px] bg-[#eee] rounded-lg border-none outline-none text-base text-gray-800 font-medium"
-                />
-                <i className='bx bxs-envelope absolute right-5 top-1/2 transform -translate-y-1/2 text-xl'></i>
-              </div>
-              <div className="relative my-[30px]">
-                <input 
-                  type="password" 
-                  placeholder="Password" 
-                  required
-                  className="w-full py-[13px] pl-5 pr-[50px] bg-[#eee] rounded-lg border-none outline-none text-base text-gray-800 font-medium"
-                />
-                <i className='bx bxs-lock-alt absolute right-5 top-1/2 transform -translate-y-1/2 text-xl'></i>
-              </div>
-              <button 
-                type="submit" 
-                className="w-full h-12 bg-[#7494ec] rounded-lg shadow-sm border-none cursor-pointer text-base text-white font-semibold"
-              >
-                Register
-              </button>
-              <p className="text-sm my-[15px]">or register with social platforms</p>
-              <div className="flex justify-center">
-                <a href="#" className="inline-flex p-[10px] border-2 border-[#ccc] rounded-lg text-2xl text-gray-800 mx-2">
-                  <i className='bx bxl-google'></i>
-                </a>
-                <a href="#" className="inline-flex p-[10px] border-2 border-[#ccc] rounded-lg text-2xl text-gray-800 mx-2">
-                  <i className='bx bxl-facebook'></i>
-                </a>
-                <a href="#" className="inline-flex p-[10px] border-2 border-[#ccc] rounded-lg text-2xl text-gray-800 mx-2">
-                  <i className='bx bxl-github'></i>
-                </a>
-                <a href="#" className="inline-flex p-[10px] border-2 border-[#ccc] rounded-lg text-2xl text-gray-800 mx-2">
-                  <i className='bx bxl-linkedin'></i>
-                </a>
-              </div>
-            </form>
-          </div>
-
-          {/* Toggle Box */}
-          <div className="absolute w-full h-full">
-            <div className="toggle-box">
-              {/* Left Toggle Panel */}
-              <div 
-                className={`absolute left-0 w-1/2 h-full text-white flex flex-col justify-center items-center z-20 transition-all duration-600 ease-in-out ${
-                  isActive ? 'left-[-50%] delay-[600ms]' : 'delay-[1200ms]'
-                }`}
-              >
-                <h1 className="text-4xl">Welcome Back!</h1>
-                <p className="text-sm my-5 mb-5">Don't have an account?</p>
-                <button 
-                  onClick={handleRegisterClick}
-                  className="w-40 h-[46px] bg-transparent border-2 border-white rounded-lg text-white font-semibold"
-                >
-                  Register
-                </button>
-              </div>
-              
-              {/* Right Toggle Panel */}
-              <div 
-                className={`absolute w-1/2 h-full text-white flex flex-col justify-center items-center z-20 transition-all duration-600 ease-in-out ${
-                  isActive ? 'right-0 delay-[1200ms]' : 'right-[-50%] delay-[600ms]'
-                }`}
-              >
-                <h1 className="text-4xl">Hello Welcome!</h1>
-                <p className="text-sm my-5 mb-5">Already have an account?</p>
-                <button 
-                  onClick={handleLoginClick}
-                  className="w-40 h-[46px] bg-transparent border-2 border-white rounded-lg text-white font-semibold"
-                >
-                  Login
-                </button>
+          <div className="mt-12 border-t-4 border-black pt-6">
+            <div className="flex items-start gap-3">
+              <span className="grid size-11 shrink-0 place-items-center border-2 border-black bg-white">
+                <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
+                  <path d="M20 13c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V5l8-3 8 3v8Z" />
+                  <path d="m9 12 2 2 4-4" />
+                </svg>
+              </span>
+              <div>
+                <p className="font-mono text-xs font-black uppercase tracking-[0.16em]">{t.secureLabel}</p>
+                <p className="mt-2 text-sm font-semibold leading-relaxed">
+                  {t.secureDescription}
+                </p>
               </div>
             </div>
           </div>
         </div>
-      </div>
-      
-      {/* Media Queries */}
-    </>
+
+        <div className="flex flex-col justify-center bg-blue-500 p-6 text-white sm:p-10 lg:p-14">
+          <div className="inline-flex w-fit border-2 border-black bg-white px-3 py-2 font-mono text-xs font-black uppercase tracking-[0.18em] text-black shadow-[3px_3px_0_0_#000]">
+            {t.eyebrow}
+          </div>
+          <h1 className="mt-7 text-4xl font-black uppercase leading-[0.95] sm:text-6xl">
+            {t.title}
+          </h1>
+          <p className="mt-6 max-w-xl text-lg font-semibold leading-relaxed text-blue-50">
+            {t.description}
+          </p>
+
+          {hasError && (
+            <p role="alert" className="mt-6 border-3 border-black bg-red-200 p-4 font-bold text-black shadow-[4px_4px_0_0_#000]">
+              {t.error}
+            </p>
+          )}
+
+          <button
+            type="button"
+            onClick={handleGoogleSignIn}
+            disabled={isLoading}
+            className="mt-9 inline-flex w-full items-center justify-center gap-3 border-3 border-black bg-white px-6 py-4 font-black uppercase text-black shadow-[5px_5px_0_0_#000] transition hover:translate-x-1 hover:translate-y-1 hover:shadow-none disabled:cursor-wait disabled:opacity-70 sm:w-fit"
+          >
+            {isLoading ? (
+              <span className="size-5 animate-spin rounded-full border-2 border-black border-t-transparent" aria-hidden="true" />
+            ) : (
+              <span aria-hidden="true" className="grid size-7 place-items-center border-2 border-black bg-white font-sans text-base font-black normal-case text-blue-600">G</span>
+            )}
+            {isLoading ? t.loading : t.action}
+            {!isLoading && <span className="text-xl leading-none" aria-hidden="true">→</span>}
+          </button>
+        </div>
+      </section>
+    </main>
   );
 }
-
-export default LoginSignupForm;

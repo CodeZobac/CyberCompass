@@ -46,6 +46,7 @@ pub struct SaveSimulationStateRequest {
 pub struct ResumableSimulation {
     pub id: Uuid,
     pub scenario_id: String,
+    pub locale: String,
     pub turn: i16,
     pub difficulty: i16,
     pub intensity: i16,

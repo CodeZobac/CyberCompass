@@ -1,267 +1,190 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { useParams, useRouter } from 'next/navigation';
+import { useSession } from 'next-auth/react';
+import { useTranslations } from 'next-intl';
+import {
+  ArrowRight,
+  Bot,
+  Check,
+  ChevronLeft,
+  Fish,
+  MessageSquareMore,
+  Newspaper,
+  LogIn,
+  ScanSearch,
+  ShieldCheck,
+  Sparkles,
+} from 'lucide-react';
 import { Challenge } from '@lib/types';
-import { useParams } from 'next/navigation';
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { RenderChallenge } from '@/components/RenderChallenge';
 import { useProgressPersistence, useProgressBroadcast } from '@lib/hooks/useProgressPersistence';
 import { useRealtimeProgress, useRealtimeBroadcast } from '@lib/hooks/useRealtimeProgress';
 import { useAutoMigration } from '@lib/hooks/useProgressMigration';
-import { 
-  ProgressIndicator, 
-  OfflineIndicator, 
-  SyncSpinner 
-} from './ui/progress-indicator';
-import { useNetworkStatus } from '@lib/services/offline-sync';
-import { useSession } from 'next-auth/react';
+import { SyncSpinner } from './ui/progress-indicator';
+
+type CategorySlug = 'deepfakes' | 'disinformation' | 'cyberbullying' | 'catfishing';
+
+interface CategoryDesign { icon: typeof Bot; accent: string; soft: string; action: typeof Bot; simulation?: boolean; requiresAuth?: boolean }
+
+const categoryDesign: Record<CategorySlug, CategoryDesign> = {
+  deepfakes: { icon: Bot, accent: 'bg-blue-300', soft: 'bg-blue-100', action: ScanSearch },
+  disinformation: { icon: Newspaper, accent: 'bg-amber-300', soft: 'bg-amber-100', action: Newspaper, simulation: true, requiresAuth: true },
+  cyberbullying: { icon: ShieldCheck, accent: 'bg-red-300', soft: 'bg-red-100', action: MessageSquareMore, simulation: true },
+  catfishing: { icon: Fish, accent: 'bg-emerald-300', soft: 'bg-emerald-100', action: ScanSearch },
+};
 
 interface ListChallengesProps {
-  challenges: Challenge[];
+  challenges?: Challenge[];
   userId?: string;
-  categoryName: string;
+  categorySlug: CategorySlug;
 }
 
-export default function ListChallenges({ challenges, userId, categoryName }: ListChallengesProps) {
+export default function ListChallenges({ challenges: initialChallenges = [], userId, categorySlug }: ListChallengesProps) {
+  const [challenges, setChallenges] = useState(initialChallenges);
   const [selectedChallenge, setSelectedChallenge] = useState<Challenge | null>(null);
+  const [isLoading, setIsLoading] = useState(initialChallenges.length === 0);
+  const [loadFailed, setLoadFailed] = useState(false);
   const params = useParams();
+  const router = useRouter();
   const locale = (params?.locale as string) || 'en';
   const { data: session } = useSession();
+  const t = useTranslations('challengeHub');
+  const design = categoryDesign[categorySlug];
+  const CategoryIcon = design.icon;
+  const ActionIcon = design.action;
 
-  // Enhanced progress persistence
-  const { 
-    getCategoryProgress,
-    isChallengeCompleted,
-    isAuthenticated
-  } = useProgressPersistence();
-
-  // Real-time features
+  const { getCategoryProgress, isChallengeCompleted, isAuthenticated } = useProgressPersistence();
   useRealtimeProgress();
   useRealtimeBroadcast();
   useProgressBroadcast();
-
-  // Auto-migration when user signs in
   const { triggerAutoMigration, isMigrating } = useAutoMigration();
 
-  // Network status
-  const { isOnline } = useNetworkStatus();
-
-  // Trigger migration when user becomes authenticated
-  React.useEffect(() => {
-    if (session?.user?.id && !isAuthenticated) {
-      triggerAutoMigration(session.user.id);
-    }
+  useEffect(() => {
+    if (session?.user?.id && !isAuthenticated) triggerAutoMigration(session.user.id);
   }, [session?.user?.id, isAuthenticated, triggerAutoMigration]);
 
-  // Calculate category progress
-  const challengeIds = challenges.map(c => c.id);
+  useEffect(() => {
+    if (initialChallenges.length > 0) return;
+    const controller = new AbortController();
+    setIsLoading(true);
+    setLoadFailed(false);
+    fetch(`/api/challenges?category=${categorySlug}&locale=${locale}`, { signal: controller.signal })
+      .then(async response => {
+        if (!response.ok) throw new Error(`Challenge request failed: ${response.status}`);
+        return response.json();
+      })
+      .then(data => setChallenges(Array.isArray(data?.challenges) ? data.challenges : []))
+      .catch(error => {
+        if (error instanceof Error && error.name !== 'AbortError') setLoadFailed(true);
+      })
+      .finally(() => setIsLoading(false));
+    return () => controller.abort();
+  }, [categorySlug, initialChallenges.length, locale]);
+
+  const challengeIds = useMemo(() => challenges.map(challenge => challenge.id), [challenges]);
   const categoryProgress = getCategoryProgress(challengeIds);
   const completedCount = challengeIds.filter(id => isChallengeCompleted(id)).length;
+  const localePrefix = locale === 'en' ? '' : `/${locale}`;
+  const simulationHref = design.simulation
+    ? design.requiresAuth && !session
+      ? '/auth/signin'
+      : `${localePrefix}/${categorySlug}/simulation`
+    : null;
 
-  const handleSelectChallenge = (challenge: Challenge) => {
-    setSelectedChallenge(challenge);
-  };
-
-  const handleBackToList = () => {
-    setSelectedChallenge(null);
-  };
-
-  // Helper function to get difficulty-based colors
-  const getDifficultyColors = (difficulty: number) => {
-    switch(difficulty) {
-      case 1: return {
-        bg: 'bg-green-600',
-        text: 'text-white',
-        label: 'EASY'
-      };
-      case 2: return {
-        bg: 'bg-yellow-600',
-        text: 'text-black',
-        label: 'MEDIUM'
-      };
-      case 3: return {
-        bg: 'bg-red-600',
-        text: 'text-white',
-        label: 'HARD'
-      };
-      default: return {
-        bg: 'bg-gray-600',
-        text: 'text-white',
-        label: 'UNKNOWN'
-      };
+  const scrollToChallenges = () => document.getElementById('case-files')?.scrollIntoView({ behavior: 'smooth' });
+  const openChallenge = (challenge: Challenge) => {
+    if (session?.user?.id) {
+      setSelectedChallenge(challenge);
+      return;
     }
+    const callbackUrl = `${localePrefix}/${categorySlug}`;
+    router.push(`/auth/signin?callbackUrl=${encodeURIComponent(callbackUrl)}&locale=${locale}`);
   };
+
+  if (selectedChallenge) {
+    return (
+      <div className="min-h-screen bg-[#f7f5ef] px-4 py-8 sm:px-6 lg:py-12">
+        <div className="mx-auto max-w-6xl">
+          <button onClick={() => setSelectedChallenge(null)} className="mb-7 inline-flex items-center gap-2 border-2 border-black bg-white px-4 py-3 font-black uppercase shadow-[4px_4px_0_0_#000] transition hover:translate-x-1 hover:translate-y-1 hover:shadow-none">
+            <ChevronLeft className="size-5" /> {t('backToCases')}
+          </button>
+          <RenderChallenge challenges={[selectedChallenge]} userId={userId} categorySlug={categorySlug} onComplete={() => setSelectedChallenge(null)} />
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="min-h-screen bg-white">
-      {selectedChallenge ? (
-        // Selected Challenge View
-        <div className="container mx-auto px-6 py-8">
-          <Button 
-            onClick={handleBackToList} 
-            className="mb-8 bg-white text-black border-6 border-black hover:bg-black hover:text-white font-bold text-lg px-8 py-4 shadow-[8px_8px_0px_0px_#000000] hover:shadow-[4px_4px_0px_0px_#000000] transform hover:translate-x-1 hover:translate-y-1 transition-all duration-200"
-          >
-            ← BACK TO CHALLENGES
-          </Button>
-          <RenderChallenge 
-            challenges={[selectedChallenge]} 
-            userId={userId} 
-          />
-        </div>
-      ) : (
-        // Challenge Selection View
-        <div>
-          {/* Hero Section */}
-          <div className="bg-white text-black py-16 border-b-6 border-black">
-            <div className="container mx-auto px-6 text-center">
-              <h1 className="text-6xl md:text-8xl font-black uppercase mb-6 text-red-500 text-shadow-[6px_6px_0px_#000000]">
-                {categoryName}
-              </h1>
-              <h2 className="text-2xl md:text-4xl font-bold uppercase mb-4 text-black text-shadow-[3px_3px_0px_#ffffff]">
-                CHALLENGES
-              </h2>
-
-
-              <div className="bg-black text-white p-6 inline-block border-4 border-black shadow-[12px_12px_0px_0px_#ff0000] mt-8">
-                <p className="text-xl font-bold uppercase">
-                  {challenges.length} CHALLENGE{challenges.length !== 1 ? 'S' : ''} AVAILABLE
-                </p>
-              </div>
+    <div className="min-h-screen bg-[#f7f5ef] text-black">
+      <section className="border-b-4 border-black px-4 py-8 sm:px-6 lg:py-12">
+        <div className="mx-auto grid max-w-7xl overflow-hidden border-4 border-black bg-white shadow-[10px_10px_0_0_#000] lg:grid-cols-[1.35fr_.65fr]">
+          <div className={`${design.accent} border-b-4 border-black p-6 sm:p-9 lg:border-b-0 lg:border-r-4 lg:p-12`}>
+            <div className="mb-7 flex items-center gap-3">
+              <div className="grid size-14 place-items-center border-3 border-black bg-white shadow-[4px_4px_0_0_#000]"><CategoryIcon className="size-7" /></div>
+              <p className="font-mono text-xs font-black uppercase tracking-[.2em]">{t('fieldGuide')}</p>
             </div>
-          </div>
-
-          {/* Instructions Section */}
-          <div className="bg-white py-16">
-            <div className="container mx-auto px-6">
-              <div className="max-w-4xl mx-auto text-center mb-16">
-                <div className="bg-red-600 text-white p-8 border-6 border-black shadow-[12px_12px_0px_0px_#000000]">
-                  <h3 className="text-3xl font-black uppercase mb-4">SELECT YOUR CHALLENGE</h3>
-                  <p className="text-xl font-bold">
-                    Choose a challenge below to test your cybersecurity knowledge and skills.
-                    Each challenge is designed to strengthen your digital defense capabilities.
-                  </p>
-                </div>
-              </div>
-
-              {/* Dedicated Progress Panel - Less Intrusive */}
-              <div className="max-w-4xl mx-auto mb-12">
-                <div className="bg-white border-4 border-black p-6 shadow-[8px_8px_0_0_#000] rounded-sm">
-                  <div className="flex items-center justify-between mb-4">
-                    <h4 className="text-lg font-black uppercase tracking-wider">Your Progress</h4>
-                    <div className="flex items-center gap-2">
-                      {isMigrating && <SyncSpinner />}
-                      {!isOnline && <OfflineIndicator />}
-                    </div>
-                  </div>
-                  
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
-                    {/* Progress Indicator */}
-                    <div className="md:col-span-2">
-                      <ProgressIndicator 
-                        progress={categoryProgress}
-                        className="w-full"
-                      />
-                    </div>
-                    
-                    {/* Stats Summary */}
-                    <div className="space-y-2">
-                      <div className="bg-gray-50 border-2 border-black px-3 py-2 rounded-sm text-center">
-                        <div className="text-2xl font-black">{completedCount}/{challenges.length}</div>
-                        <div className="text-xs font-bold uppercase tracking-wider">Completed</div>
-                      </div>
-                      <div className="bg-gray-50 border-2 border-black px-3 py-2 rounded-sm text-center">
-                        <div className="text-xs font-bold uppercase tracking-wider">
-                          {isAuthenticated ? '🔐 Signed In' : '👤 Anonymous'}
-                        </div>
-                        <div className="text-xs font-bold">
-                          {isOnline ? '🟢 Online' : '🔴 Offline'}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                  
-                  {/* Migration Status */}
-                  {isMigrating && (
-                    <div className="mt-4 p-3 bg-yellow-100 border-2 border-yellow-500 rounded-sm">
-                      <div className="flex items-center gap-2 text-sm">
-                        <SyncSpinner />
-                        <span className="font-bold uppercase tracking-wider">
-                          Migrating your progress...
-                        </span>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Challenge Grid */}
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 max-w-7xl mx-auto">
-                {challenges.map((challenge) => {
-                  const colors = getDifficultyColors(challenge.difficulty as number);
-                  const isCompleted = isChallengeCompleted(challenge.id);
-                  
-                  return (
-                    <Card 
-                      key={challenge.id}
-                      className={`bg-white border-6 border-black shadow-[12px_12px_0px_0px_#000000] hover:shadow-[6px_6px_0px_0px_#000000] transform hover:translate-x-2 hover:translate-y-2 transition-all duration-200 cursor-pointer p-0 overflow-hidden ${
-                        isCompleted ? 'ring-4 ring-green-500' : ''
-                      }`}
-                      onClick={() => handleSelectChallenge(challenge)}
-                    >
-                      {/* Difficulty Badge */}
-                      <div className={`${colors.bg} ${colors.text} p-4 border-b-4 border-black relative`}>
-                        <div className="text-center">
-                          <span className="text-lg font-black uppercase tracking-wider">
-                            {colors.label}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Challenge Content */}
-                      <div className="p-6">
-                        <h3 className="text-2xl font-black uppercase mb-4 text-black leading-tight">
-                          {challenge.i18n?.[locale]?.title || challenge.title}
-                        </h3>
-                        
-                        {challenge.i18n?.[locale]?.description && (
-                          <p className="text-gray-700 font-semibold text-sm leading-relaxed">
-                            {challenge.i18n[locale].description.slice(0, 120)}
-                            {challenge.i18n[locale].description.length > 120 ? '...' : ''}
-                          </p>
-                        )}
-
-                        {/* Action Indicator */}
-                        <div className="mt-6 pt-4 border-t-2 border-black">
-                          <div className={`px-4 py-2 inline-block font-bold uppercase text-sm ${
-                            isCompleted 
-                              ? 'bg-green-500 text-white border-2 border-green-700' 
-                              : 'bg-black text-white'
-                          }`}>
-                            {isCompleted ? '✓ COMPLETED' : 'START CHALLENGE →'}
-                          </div>
-                        </div>
-                      </div>
-                    </Card>
-                  );
-                })}
-              </div>
-
-              {/* Bottom CTA */}
-              {challenges.length === 0 && (
-                <div className="text-center mt-16">
-                  <div className="bg-gray-100 border-6 border-black p-8 inline-block shadow-[8px_8px_0px_0px_#000000]">
-                    <h3 className="text-2xl font-black uppercase mb-2">NO CHALLENGES AVAILABLE</h3>
-                    <p className="text-lg font-bold text-gray-700">
-                      Check back soon for new cybersecurity challenges!
-                    </p>
-                  </div>
-                </div>
+            <h1 className="max-w-4xl text-4xl font-black uppercase leading-[.95] sm:text-6xl lg:text-7xl">{t(`categories.${categorySlug}.title`)}</h1>
+            <p className="mt-6 max-w-2xl text-lg font-bold leading-relaxed sm:text-xl">{t(`categories.${categorySlug}.description`)}</p>
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+              {simulationHref ? (
+                <Link href={simulationHref} className="inline-flex items-center justify-center gap-3 border-3 border-black bg-black px-6 py-4 font-black uppercase text-white shadow-[5px_5px_0_0_#fff] transition hover:translate-x-1 hover:translate-y-1 hover:shadow-none">
+                  <ActionIcon className="size-5" /> {design.requiresAuth && !session ? t('signInToSimulate') : t('startSimulation')} <ArrowRight className="size-5" />
+                </Link>
+              ) : (
+                <button onClick={scrollToChallenges} className="inline-flex items-center justify-center gap-3 border-3 border-black bg-black px-6 py-4 font-black uppercase text-white shadow-[5px_5px_0_0_#fff] transition hover:translate-x-1 hover:translate-y-1 hover:shadow-none">
+                  <ActionIcon className="size-5" /> {t('startTraining')} <ArrowRight className="size-5" />
+                </button>
               )}
+              {simulationHref && <button onClick={scrollToChallenges} className="border-3 border-black bg-white px-6 py-4 font-black uppercase transition hover:bg-black hover:text-white">{t('browseCases')}</button>}
             </div>
           </div>
+
+          <aside className="flex flex-col justify-between p-6 sm:p-9">
+            <div>
+              <p className="font-mono text-xs font-black uppercase tracking-[.18em]">{t('missionBrief')}</p>
+              <h2 className="mt-3 text-2xl font-black uppercase">{t(`categories.${categorySlug}.mission`)}</h2>
+              <ul className="mt-6 space-y-4">
+                {[0, 1, 2].map(index => <li key={index} className="flex gap-3 font-bold"><span className={`${design.accent} grid size-7 shrink-0 place-items-center border-2 border-black`}><Check className="size-4 stroke-[4]" /></span>{t(`categories.${categorySlug}.skill${index + 1}`)}</li>)}
+              </ul>
+            </div>
+            <div className="mt-8 border-3 border-black bg-[#f7f5ef] p-4">
+              <div className="flex items-end justify-between"><span className="font-mono text-xs font-black uppercase tracking-wider">{t('fieldProgress')}</span><strong className="text-2xl">{completedCount}/{challenges.length}</strong></div>
+              <div className="mt-3 h-4 border-2 border-black bg-white"><div className={`${design.accent} h-full border-r-2 border-black transition-all`} style={{ width: `${Math.min(categoryProgress, 100)}%` }} /></div>
+              <div className="mt-3 flex items-center gap-2 text-xs font-bold uppercase">{isMigrating && <SyncSpinner />}{isMigrating ? t('syncing') : t('progressSaved')}</div>
+            </div>
+          </aside>
         </div>
-      )}
+      </section>
+
+      <section id="case-files" className="px-4 py-12 sm:px-6 lg:py-16">
+        <div className="mx-auto max-w-7xl">
+          <div className="mb-8 flex flex-col justify-between gap-3 border-b-4 border-black pb-5 sm:flex-row sm:items-end">
+            <div><p className="font-mono text-xs font-black uppercase tracking-[.2em]">{t('practiceLibrary')}</p><h2 className="mt-2 text-3xl font-black uppercase sm:text-5xl">{t('caseFiles')}</h2></div>
+            <p className="font-bold">{t('available', { count: challenges.length })}</p>
+          </div>
+
+          {isLoading ? <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">{[0,1,2].map(i => <div key={i} className="h-64 animate-pulse border-3 border-black bg-white shadow-[6px_6px_0_0_#000]" />)}</div> : loadFailed ? (
+            <div className="border-3 border-black bg-red-100 p-6 font-bold shadow-[6px_6px_0_0_#000]">{t('loadFailed')}</div>
+          ) : challenges.length === 0 ? (
+            <div className="border-3 border-black bg-white p-8 shadow-[6px_6px_0_0_#000]"><Sparkles className="size-8"/><h3 className="mt-4 text-2xl font-black uppercase">{t('emptyTitle')}</h3><p className="mt-2 font-semibold">{t('emptyDescription')}</p></div>
+          ) : (
+            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+              {challenges.map((challenge, index) => {
+                const complete = isChallengeCompleted(challenge.id);
+                const difficulty = challenge.difficulty === 1 ? 'easy' : challenge.difficulty === 2 ? 'medium' : 'hard';
+                const description = challenge.i18n?.[locale]?.description || challenge.description;
+                return <button key={challenge.id} onClick={() => openChallenge(challenge)} className="group flex min-h-72 flex-col border-3 border-black bg-white text-left shadow-[7px_7px_0_0_#000] transition hover:translate-x-1.5 hover:translate-y-1.5 hover:shadow-none">
+                  <div className={`${design.soft} flex items-center justify-between border-b-3 border-black px-5 py-3`}><span className="font-mono text-sm font-black">CASE {String(index + 1).padStart(2, '0')}</span><span className="border-2 border-black bg-white px-2 py-1 text-xs font-black uppercase">{t(`difficulty.${difficulty}`)}</span></div>
+                  <div className="flex flex-1 flex-col p-5"><h3 className="text-2xl font-black uppercase leading-tight">{challenge.i18n?.[locale]?.title || challenge.title}</h3>{description && <p className="mt-4 line-clamp-3 font-semibold leading-relaxed text-zinc-700">{description}</p>}<div className="mt-auto flex items-center justify-between border-t-2 border-black pt-5"><span className={`inline-flex items-center gap-2 text-xs font-black uppercase ${complete ? 'text-emerald-700' : ''}`}>{!session?.user?.id && <LogIn className="size-4" />}{session?.user?.id ? (complete ? t('completed') : t('ready')) : t('signInToOpen')}</span><span className={`${design.accent} grid size-10 place-items-center border-2 border-black transition group-hover:bg-black group-hover:text-white`}><ArrowRight className="size-5" /></span></div></div>
+                </button>;
+              })}
+            </div>
+          )}
+        </div>
+      </section>
     </div>
   );
 }

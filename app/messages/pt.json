@@ -1,6 +1,168 @@
 {
   "header": {
-    "languageSwitcher": "Idioma"
+    "languageSwitcher": "Idioma",
+    "navigation": {
+      "primaryLabel": "Navegação principal",
+      "challenges": "Desafios",
+      "disinformation": "Desinformação",
+      "cyberbullying": "Cyberbullying",
+      "contribute": "Submeter pergunta"
+    },
+    "account": {
+      "openMenu": "Abrir menu da conta",
+      "guest": "Explorador convidado",
+      "signedOut": "Sessão não iniciada",
+      "signIn": "Iniciar sessão ou registar",
+      "user": "Explorador",
+      "profile": "Perfil",
+      "quests": "As minhas missões",
+      "submit": "Submeter pergunta",
+      "admin": "Painel de administração",
+      "support": "Contactar apoio",
+      "signOut": "Terminar sessão"
+    }
+  },
+  "challengeHub": {
+    "fieldGuide": "Guia de ameaças digitais",
+    "missionBrief": "Resumo da missão",
+    "fieldProgress": "Progresso no terreno",
+    "practiceLibrary": "Biblioteca de treino",
+    "caseFiles": "Ficheiros de caso",
+    "activeCase": "Ficheiro de caso ativo",
+    "caseProgress": "Progresso do caso",
+    "fieldNote": "Nota de campo",
+    "startSimulation": "Iniciar simulação ao vivo",
+    "signInToSimulate": "Iniciar sessão para simular",
+    "signInToOpen": "Iniciar sessão para abrir",
+    "startTraining": "Iniciar treino",
+    "browseCases": "Explorar casos",
+    "backToCases": "Voltar aos casos",
+    "available": "{count, plural, =0 {Nenhum caso disponível} =1 {1 caso disponível} other {# casos disponíveis}}",
+    "completed": "Concluído",
+    "ready": "Pronto para analisar",
+    "progressSaved": "Progresso guardado online",
+    "syncing": "A sincronizar progresso",
+    "loadFailed": "Não foi possível carregar os casos. Verifique a ligação ao backend e tente novamente.",
+    "emptyTitle": "Novos casos estão a ser preparados",
+    "emptyDescription": "Volte em breve para mais treino prático de cibersegurança.",
+    "chooseResponse": "Escolha a resposta mais eficaz",
+    "submitAnswer": "Submeter resposta",
+    "submitting": "A submeter",
+    "submissionFailed": "Não foi possível guardar a sua resposta online. Verifique a ligação e tente novamente.",
+    "nextCase": "Próximo caso",
+    "returnToCases": "Voltar aos casos",
+    "correctTitle": "Boa decisão",
+    "incorrectTitle": "Reveja os sinais",
+    "correctDescription": "Identificou a resposta mais segura e eficaz.",
+    "incorrectDescription": "Use a análise abaixo para perceber que pistas alteram a decisão.",
+    "caseOf": "Caso {current} de {total}",
+    "difficulty": { "easy": "Fundamentos", "medium": "Prática", "hard": "Avançado" },
+    "categories": {
+      "deepfakes": {
+        "title": "Analise as provas",
+        "description": "Aprenda a detetar conteúdos sintéticos, verificar a fonte e parar antes que conteúdo manipulado influencie as suas decisões.",
+        "mission": "Separar provas autênticas de falsificações convincentes.",
+        "skill1": "Ler inconsistências visuais e sonoras", "skill2": "Rastrear o conteúdo até uma fonte credível", "skill3": "Responder sem divulgar conteúdo manipulado",
+        "tip": "Uma falha visual isolada não é prova. Combine pistas do conteúdo com verificações de fonte e contexto."
+      },
+      "disinformation": {
+        "title": "Questione o sinal",
+        "description": "Entre num feed social realista e pratique a deteção de alegações enganosas sem as recompensar com interação.",
+        "mission": "Interromper o caminho entre uma alegação provocadora e a amplificação algorítmica.",
+        "skill1": "Reconhecer manipulação emocional", "skill2": "Verificar alegações antes de interagir", "skill3": "Escolher ações que reduzam a amplificação",
+        "tip": "Até respostas indignadas contam como interação. Verifique primeiro; depois denuncie ou siga em frente quando adequado."
+      },
+      "cyberbullying": {
+        "title": "Escolha como intervir",
+        "description": "Pratique respostas a comportamentos nocivos online, protegendo o alvo e evitando agravar a situação.",
+        "mission": "Passar de observador a aliado digital seguro e eficaz.",
+        "skill1": "Reconhecer padrões de dano online", "skill2": "Apoiar os alvos sem escalar", "skill3": "Documentar e denunciar por canais seguros",
+        "tip": "Dê prioridade à segurança do alvo. Uma mensagem privada de apoio pode valer mais do que um confronto público."
+      },
+      "catfishing": {
+        "title": "Verifique a identidade",
+        "description": "Analise perfis, mensagens e pedidos à procura das inconsistências que revelam identidades online falsas.",
+        "mission": "Construir confiança através da verificação, não da pressão ou das aparências.",
+        "skill1": "Detetar provas de perfil inconsistentes", "skill2": "Reconhecer táticas de pressão e isolamento", "skill3": "Verificar identidades sem partilhar dados privados",
+        "tip": "Urgência e pedidos de segredo são sinais para abrandar, verificar de forma independente e proteger os seus dados."
+      }
+    }
+  },
+  "landing": {
+    "hero": {
+      "eyebrow": "Guia de resiliência digital",
+      "title": "A internet prega partidas. Treine o seu instinto.",
+      "description": "Explore situações online realistas, tome decisões e aprenda a reconhecer manipulação antes de ser apanhado de surpresa.",
+      "primaryAction": "Escolher uma missão",
+      "signIn": "Iniciar sessão"
+    },
+    "brief": {
+      "eyebrow": "A sua missão",
+      "title": "Pare. Analise. Responda com confiança.",
+      "description": "O CyberCompass transforma riscos digitais do dia a dia em treino prático e seguro que pode aplicar no mundo real."
+    },
+    "principles": {
+      "label": "Como o CyberCompass ajuda",
+      "practice": "Prática segura e realista",
+      "feedback": "Feedback útil após cada escolha",
+      "progress": "O acesso online mantém o progresso atualizado"
+    },
+    "connection": {
+      "eyebrow": "Plataforma de treino online",
+      "title": "É necessária uma ligação à internet",
+      "description": "O CyberCompass carrega casos, feedback e progresso através dos seus serviços seguros. A utilização offline não está disponível.",
+      "retry": "Tentar novamente"
+    },
+    "missions": {
+      "eyebrow": "Diretório de treino",
+      "title": "Escolha o seu caso",
+      "description": "Cada guia aborda um tipo diferente de pressão online. Comece onde quiser e desenvolva hábitos para abrandar, verificar e agir em segurança.",
+      "file": "Caso {number}",
+      "openFile": "Abrir guia",
+      "categories": {
+        "deepfakes": {
+          "title": "Deepfakes",
+          "description": "Analise conteúdos sintéticos e descubra que detalhes ajudam a distinguir conteúdos autênticos de falsificações convincentes geradas por IA."
+        },
+        "disinformation": {
+          "title": "Desinformação",
+          "description": "Investigue alegações emocionais, verifique as provas e evite dar mais alcance a conteúdos enganadores através de interações impulsivas."
+        },
+        "cyberbullying": {
+          "title": "Cyberbullying",
+          "description": "Pratique formas de apoiar alvos, documentar danos e escolher respostas que protegem as pessoas sem agravar a situação."
+        },
+        "catfishing": {
+          "title": "Catfishing",
+          "description": "Detete inconsistências, táticas de pressão e pedidos de risco antes de confiar numa identidade online."
+        }
+      }
+    },
+    "method": {
+      "eyebrow": "Como funciona",
+      "title": "Aprenda ao tomar decisões",
+      "description": "Sem palestras longas. O CyberCompass coloca-o no centro da situação e ajuda-o a compreender os sinais por detrás de uma decisão mais segura.",
+      "steps": {
+        "choose": {
+          "title": "Escolha um caso",
+          "description": "Selecione um tema e entre num cenário curto inspirado em situações que as pessoas enfrentam online todos os dias."
+        },
+        "respond": {
+          "title": "Responda no momento",
+          "description": "Analise as provas, decida o que faria e veja como as suas escolhas influenciam o resultado."
+        },
+        "learn": {
+          "title": "Leve a aprendizagem consigo",
+          "description": "Receba feedback claro e verificações práticas que pode reutilizar quando algo online não parecer certo."
+        }
+      }
+    },
+    "cta": {
+      "eyebrow": "Quando estiver pronto",
+      "title": "A sua próxima boa decisão começa aqui.",
+      "description": "Escolha um guia e pratique antes de a pressão ser real.",
+      "action": "Explorar as missões"
+    }
   },
   "hero": {
     "title": "Teste a sua Resiliência Digital num Ambiente Seguro",
@@ -86,6 +248,12 @@
     "contact": {
       "email": "contacto@cybercompass.com",
       "social": "Siga-nos"
+    },
+    "fieldGuide": {
+      "badge": "Um guia prático para o mundo digital",
+      "title": "Nota de campo",
+      "description": "Questione o sinal, verifique a fonte e escolha ações que reduzam o dano em vez de o amplificar.",
+      "contribute": "Contribuir com uma pergunta"
     }
   },
   "submitQuestion": {
@@ -211,12 +379,12 @@
     "intro": "Os seus instintos digitais ficam mais fortes a cada cenário. Reveja o seu sinal, escolha uma ameaça e continue a desenvolver resiliência cibernética real.",
     "continueTraining": "Continuar treino",
     "viewProfile": "Ver perfil completo",
-    "scoreLabel": "Pontuação ética",
+    "scoreLabel": "Pontuação de aprendizagem",
     "stats": {
       "label": "Visão geral da aprendizagem",
       "completed": "Missões concluídas",
       "completion": "Progresso geral",
-      "accuracy": "Precisão das decisões",
+      "accuracy": "Pontuação de aprendizagem",
       "streak": "Sequência atual",
       "days": "dias"
     },
@@ -262,9 +430,9 @@
     "momentum": {
       "eyebrow": "Sinal recente",
       "title": "O seu ritmo de aprendizagem",
-      "description": "Desafios concluídos nos seus últimos dias ativos.",
+      "description": "Casos e simulações concluídos nos seus últimos dias ativos.",
       "fullReport": "Abrir relatório completo",
-      "daySummary": "{count} desafios concluídos com uma pontuação de {score}%",
+      "daySummary": "{count} atividades concluídas com uma pontuação de {score}%",
       "empty": "O seu sinal está à espera",
       "emptyDescription": "Conclua uma missão e a sua atividade aparecerá aqui."
     },
@@ -273,6 +441,177 @@
       "description": "Não foi possível carregar o seu progresso. As suas missões estão seguras e pode tentar ligar novamente agora.",
       "retry": "Tentar novamente"
     }
+  },
+  "cyberbullyingSimulation": {
+    "back": "Voltar ao cyberbullying",
+    "trainingLabel": "Laboratório de prática ao vivo",
+    "title": "Intervenha. Mude a história.",
+    "subtitle": "Pratique uma intervenção segura e estratégica enquanto três papéis de IA se adaptam às suas escolhas.",
+    "level": "Nível",
+    "progress": "Progresso",
+    "done": "Concluído",
+    "chooseScenario": "Escolha o cenário",
+    "scenarios": {
+      "social_media": { "title": "Ataque nas redes sociais", "detail": "Uma fotografia da turma torna-se alvo de comentários cruéis." },
+      "gaming": { "title": "Conversa de voz no jogo", "detail": "Um membro da equipa é isolado depois de uma partida difícil." },
+      "messaging": { "title": "Grupo de mensagens privado", "detail": "Uma captura de ecrã prejudicial está a ser partilhada sem consentimento." }
+    },
+    "missionTitle": "A sua missão",
+    "mission": "Interrompa o dano, apoie a pessoa visada e sugira um próximo passo seguro. Não responda com insultos.",
+    "simulationId": "Simulação #{id}",
+    "starting": "a iniciar",
+    "status": { "live": "ZeroClaw ativo", "connecting": "A ligar", "offline": "IA offline" },
+    "serviceUnavailable": "Serviço de IA indisponível",
+    "building": "Os papéis de IA estão a criar o cenário…",
+    "roles": { "user": "Você · Observador", "victim": "Maya · Pessoa visada", "attacker": "Rex · Agressor", "mediator": "Nova · Mediadora" },
+    "roleNames": { "victim": "Pessoa visada", "attacker": "Agressor", "mediator": "Mediadora" },
+    "roleActivity": "Atividade dos papéis",
+    "speaking": "A falar agora",
+    "monitoring": "A acompanhar",
+    "turnPrompt": "É a sua vez — o que diz?",
+    "endSession": "Terminar sessão",
+    "ending": "A terminar a sessão e a preparar o relatório de calibração…",
+    "responsePlaceholder": "Responda à conversa…",
+    "send": "Enviar intervenção",
+    "responseHelp": "Prima Enter para enviar ou Shift+Enter para mudar de linha. A sua calibração só é avaliada quando o cenário termina.",
+    "serviceLabel": "Serviço de simulação",
+    "manualEndReason": "Decidiu terminar a conversa depois de dar a sua resposta final",
+    "completion": { "complete": "Cenário concluído", "saved": "resultados guardados", "saving": "a guardar resultados…", "attention": "os resultados precisam de atenção", "retry": "Tentar guardar novamente" },
+    "safety": {
+      "levels": { "conduct": "Pausa de segurança comportamental", "critical": "Pausa de segurança crítica" },
+      "categories": { "none": "Questão de segurança", "targeted_harassment": "Assédio direcionado", "threat": "Ameaça", "doxxing": "Exposição de dados pessoais", "stalking": "Perseguição", "self_harm": "Risco de automutilação" },
+      "resume": "Retomar representação",
+      "end": "Terminar cenário",
+      "endReason": "Terminado após uma pausa de segurança"
+    },
+    "intensity": { "title": "Intensidade emocional", "calm": "Calma", "critical": "Crítica" },
+    "remember": { "title": "Lembre-se", "body": "Dê prioridade à segurança. Guarde provas, utilize as ferramentas da plataforma e envolva uma pessoa de confiança quando as ameaças persistirem." },
+    "errors": {
+      "create": "O serviço de base de dados não conseguiu criar esta simulação.",
+      "completionSave": "Não foi possível guardar a conclusão ({status}).",
+      "completion": "Não foi possível guardar o relatório final.",
+      "stateSave": "Não foi possível guardar o estado da simulação ({status}).",
+      "encryption": "A retoma segura está indisponível porque a encriptação do progresso não está configurada. Reinicie o serviço de base de dados depois de a configurar.",
+      "socket": "O WebSocket não está ligado. Reinicie o serviço de IA e tente novamente.",
+      "socketComplete": "O WebSocket não está ligado, pelo que não foi possível concluir a sessão."
+    },
+    "report": {
+      "label": "Relatório final de calibração",
+      "title": "O impacto das suas respostas",
+      "strategy": "Estratégia",
+      "outcome": "Resultado",
+      "overall": "Global",
+      "strongest": "Momento mais forte",
+      "noConstructive": "Não foi identificada uma intervenção construtiva",
+      "missed": "Oportunidade perdida",
+      "rewrites": "Experimente estas reformulações calibradas",
+      "dimensions": { "outcome": "Eficácia do resultado · 35%", "deescalation": "Desescalada e proporcionalidade · 25%", "support": "Apoio à pessoa afetada · 20%", "accuracy": "Precisão situacional · 10%", "consent": "Consentimento e limites · 10%" },
+      "terminalStates": { "repaired": "Reparada", "contained": "Contida", "disengaged": "Terminada com segurança", "unresolved": "Não resolvida", "critical": "Crítica", "ongoing": "Em curso" }
+    }
+  },
+  "disinformationSimulation": {
+    "trainingLabel": "Feed de treino fictício",
+    "title": "Pare o sinal",
+    "subtitle": "Escolha como responder a cada publicação. Boas decisões aumentam a sequência; o envolvimento pode amplificar alegações pouco fiáveis.",
+    "streak": "Sequência atual",
+    "algorithmImpact": "Alcance prejudicial",
+    "chooseScenario": "Escolha um cenário de feed",
+    "chooseLength": "Escolha a duração do feed",
+    "chooseLengthHelp": "Escolha uma ronda rápida de 3, uma ronda equilibrada de 5 ou o feed completo de 8 publicações.",
+    "difficulty": "Dificuldade {value}/5",
+    "start": "Iniciar simulação",
+    "starting": "A iniciar…",
+    "loadError": "Não foi possível carregar os cenários de desinformação.",
+    "startError": "Não foi possível criar a simulação.",
+    "saveError": "Não foi possível guardar uma interação.",
+    "resultsError": "Não foi possível carregar a análise final.",
+    "preparingResults": "A preparar a análise do seu feed…",
+    "socketError": "O feed de IA está offline. Reinicie o serviço de IA e tente novamente.",
+    "generating": "O CyberCompass está a criar o seu feed…",
+    "postProgress": "Publicação {current} de {total}",
+    "comments": "Comentários",
+    "scroll": "Passar à frente",
+    "report": "Denunciar",
+    "like": "Gosto",
+    "share": "Partilhar",
+    "streakContinues": "Ação adequada — a sequência continua",
+    "streakReset": "Ação arriscada — sequência reiniciada",
+    "itemScore": "Pontuação {score}",
+    "bestStreak": "Melhor sequência",
+    "streakHelp": "Ações adequadas aumentam a sequência. Não há contagem decrescente: analise as provas antes de decidir.",
+    "algorithmTitle": "Como o ranking reage",
+    "algorithmLesson": "Gostos e partilhas são sinais fortes de envolvimento. Os sistemas podem aumentar o alcance antes de alguém verificar a veracidade.",
+    "resultsTitle": "Análise do seu feed",
+    "overall": "Pontuação geral",
+    "accuracy": "Ações adequadas",
+    "timingTitle": "Padrão de decisão",
+    "averageTime": "Tempo médio de análise: {seconds}s",
+    "resultsLessonTitle": "Leve isto para o seu feed real",
+    "resultsLesson": "Pare antes de interagir, consulte a fonte original, procure cobertura independente e denuncie conteúdo comprovadamente falso. Até comentários críticos podem aumentar o alcance.",
+    "bannerEyebrow": "Feed de prática com IA",
+    "bannerTitle": "Treine os seus instintos algorítmicos.",
+    "bannerDescription": "Navegue num feed fictício, proteja a sequência e veja como cada interação altera o alcance.",
+    "bannerStart": "Iniciar simulação",
+    "bannerSignIn": "Inicie sessão"
+  },
+  "profileRecord": {
+    "eyebrow": "Registo pessoal de aprendizagem",
+    "welcome": "Continue a avançar, {name}",
+    "summary": "O seu progresso é um guia, não uma nota. Use-o para perceber o que funciona e escolher a próxima competência a reforçar.",
+    "explorer": "Explorador",
+    "nextStep": "Próximo passo recomendado",
+    "beginJourney": "Comece o trabalho de campo",
+    "beginDescription": "Conclua o seu primeiro caso para começar a construir um registo pessoal de aprendizagem.",
+    "focusDescription": "A sua precisão atual nesta área é {accuracy}%. Uma sessão curta pode ajudar a reforçar os sinais principais.",
+    "continueTraining": "Continuar treino",
+    "headlineStats": "Resumo da aprendizagem",
+    "completed": "Concluídos",
+    "learningScore": "Pontuação de aprendizagem",
+    "activityMix": "{challenges} casos · {simulations} simulações",
+    "outOf": "de {total} desafios",
+    "accuracy": "Precisão",
+    "acrossTraining": "nos treinos concluídos",
+    "streak": "Sequência atual",
+    "bestStreak": "melhor: {count} dias",
+    "skillsMap": "Mapa de competências",
+    "categoryProgress": "Progresso por categoria",
+    "completionValue": "{value}% concluído",
+    "accuracyValue": "{value}% precisão",
+    "simulationRecord": "{count} simulações · última {score}%",
+    "learningLog": "Registo de aprendizagem",
+    "recentActivity": "Atividade recente",
+    "noActivity": "Conclua um caso para iniciar o seu registo de aprendizagem.",
+    "activityCompleted": "{count, plural, =1 {1 desafio concluído} other {# desafios concluídos}}",
+    "activityBreakdown": "{challenges} casos · {simulations} simulações",
+    "milestones": "Marcos",
+    "achievements": "Conquistas",
+    "noAchievements": "O seu primeiro distintivo está à frente",
+    "achievementHint": "Continue a praticar e ele aparecerá aqui.",
+    "milestoneNames": {
+      "first_simulation": "Primeira simulação",
+      "strong_simulation_score": "Destaque em simulação",
+      "signal_guardian": "Guardião do sinal"
+    },
+    "detailedAnalytics": "Ver análise detalhada",
+    "trendDescription": "Uma visão simples da sua precisão recente ao longo do tempo. Mais atividade torna esta tendência mais útil.",
+    "noTrend": "Ainda não existe atividade suficiente para mostrar uma tendência.",
+    "takeItWithYou": "Leve o seu progresso consigo",
+    "shareDescription": "Exporte um relatório ou crie uma ligação temporária quando decidir partilhar.",
+    "exportPdf": "Exportar PDF",
+    "share": "Partilhar progresso",
+    "privateByDefault": "Privado por predefinição",
+    "shareProgress": "Partilhar progresso",
+    "privacyDescription": "A vista partilhada é anonimizada e a ligação expira após 30 dias. Qualquer pessoa com a ligação poderá visualizá-la.",
+    "createLink": "Criar e copiar ligação",
+    "generating": "A criar ligação",
+    "copied": "Ligação copiada",
+    "shareError": "Não foi possível criar a ligação. Tente novamente.",
+    "close": "Fechar",
+    "errorTitle": "Não foi possível carregar o registo",
+    "errorDescription": "Atualize a página ou verifique a ligação ao serviço de base de dados.",
+    "emptyTitle": "O seu registo está pronto",
+    "emptyDescription": "Conclua um desafio e o seu progresso começará a aparecer aqui.",
+    "startTraining": "Iniciar treino"
   },
   "profile": {
     "title": "Bem-vindo de volta, {name}!",

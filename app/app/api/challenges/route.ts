@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { proxyJson, camelToSnakeKeys, snakeToCamelKeys } from '@lib/backendProxy';
+import { proxyJson, camelToSnakeKeys, snakeToCamelKeys, getBackendToken } from '@lib/backendProxy';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -46,8 +46,14 @@ export async function GET(request: NextRequest) {
   if (category) searchParams.category = category;
   if (locale) searchParams.locale = locale;
 
+  const isAuthenticated = Boolean(await getBackendToken());
   return proxyJson(
-    { method: 'GET', path: '/api/challenges', searchParams },
+    {
+      method: 'GET',
+      path: isAuthenticated ? '/api/v1/challenges' : '/api/v1/challenges/catalog',
+      searchParams,
+      requireAuth: isAuthenticated,
+    },
     transformChallenges,
   );
 }

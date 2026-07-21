@@ -4,6 +4,8 @@ import { redirect } from 'next/navigation';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '../../../lib/auth';
 import { ProfileDashboard } from './components/ProfileDashboard';
+import Header from '@/components/Header';
+import Footer from '@/components/Footer';
 
 export default async function ProfilePage() {
   const session = await getServerSession(authOptions);
@@ -14,34 +16,19 @@ export default async function ProfilePage() {
   }
 
   return (
-    <div className="min-h-screen bg-white">
-      <div className="max-w-7xl mx-auto px-4 py-8">
-        <div className="mb-8">
-          <h1 className="text-4xl font-black text-black mb-2 text-shadow-brutal">
-            {t('title', { name: session.user.name?.split(' ')[0] || 'User' })}
-          </h1>
-          <p className="text-lg text-gray-700 font-medium">
-            {t('subtitle')}
-          </p>
-        </div>
-        
+    <div className="min-h-screen bg-[#f7f5ef]">
+      <Header />
+      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:py-12">
         <Suspense fallback={
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {/* Loading skeleton */}
-            <div className="lg:col-span-2 space-y-6">
-              <div className="bg-white border-4 border-black shadow-brutal h-64 animate-pulse" />
-              <div className="bg-white border-4 border-black shadow-brutal h-96 animate-pulse" />
-            </div>
-            <div className="space-y-6">
-              <div className="bg-white border-4 border-black shadow-brutal h-32 animate-pulse" />
-              <div className="bg-white border-4 border-black shadow-brutal h-48 animate-pulse" />
-              <div className="bg-white border-4 border-black shadow-brutal h-64 animate-pulse" />
-            </div>
+          <div className="space-y-7" aria-label={t('subtitle')}>
+            <div className="h-72 animate-pulse border-4 border-black bg-white shadow-[8px_8px_0_0_#000]" />
+            <div className="grid gap-5 md:grid-cols-3">{[0, 1, 2].map(item => <div key={item} className="h-32 animate-pulse border-3 border-black bg-white" />)}</div>
           </div>
         }>
           <ProfileDashboard userId={session.user.id} />
         </Suspense>
-      </div>
+      </main>
+      <Footer />
     </div>
   );
 }

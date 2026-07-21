@@ -3,13 +3,30 @@ use base64::{engine::general_purpose::STANDARD, Engine};
 
 use crate::error::ServerError;
 
-pub fn encrypt(plaintext: &[u8]) -> Result<(String, i16), ServerError> {
+const ENCRYPTION_UNAVAILABLE: &str =
+    "Secure simulation resume is unavailable because progress encryption is not configured correctly";
+
+fn decode_key(encoded: &str) -> Result<Vec<u8>, ServerError> {
+    let key = STANDARD
+        .decode(encoded)
+        .map_err(|_| ServerError::ServiceUnavailable(ENCRYPTION_UNAVAILABLE.into()))?;
+    if key.len() != 32 {
+        return Err(ServerError::ServiceUnavailable(ENCRYPTION_UNAVAILABLE.into()));
+    }
+    Ok(key)
+}
+
+fn configured_key() -> Result<Vec<u8>, ServerError> {
     let encoded = std::env::var("PROGRESS_ENCRYPTION_KEY")
-        .map_err(|_| ServerError::Internal("PROGRESS_ENCRYPTION_KEY is not configured".into()))?;
-    let key = STANDARD.decode(encoded).map_err(|_| ServerError::Internal("Invalid progress encryption key".into()))?;
+        .map_err(|_| ServerError::ServiceUnavailable(ENCRYPTION_UNAVAILABLE.into()))?;
+    decode_key(&encoded)
+}
+
+pub fn encrypt(plaintext: &[u8]) -> Result<(String, i16), ServerError> {
+    let key = configured_key()?;
     let encrypted = encrypt_with_key(plaintext, &key)?;
     let version = std::env::var("PROGRESS_ENCRYPTION_KEY_VERSION").unwrap_or_else(|_| "1".into())
-        .parse::<i16>().map_err(|_| ServerError::Internal("Invalid encryption key version".into()))?;
+        .parse::<i16>().map_err(|_| ServerError::ServiceUnavailable(ENCRYPTION_UNAVAILABLE.into()))?;
     Ok((encrypted, version))
 }
 
@@ -22,9 +39,7 @@ fn encrypt_with_key(plaintext: &[u8], key: &[u8]) -> Result<String, ServerError>
 }
 
 pub fn decrypt(value: &str) -> Result<Vec<u8>, ServerError> {
-    let encoded = std::env::var("PROGRESS_ENCRYPTION_KEY")
-        .map_err(|_| ServerError::Internal("PROGRESS_ENCRYPTION_KEY is not configured".into()))?;
-    let key = STANDARD.decode(encoded).map_err(|_| ServerError::Internal("Invalid progress encryption key".into()))?;
+    let key = configured_key()?;
     decrypt_with_key(value, &key)
 }
 
@@ -39,7 +54,15 @@ fn decrypt_with_key(value: &str, key: &[u8]) -> Result<Vec<u8>, ServerError> {
 
 #[cfg(test)]
 mod tests {
-    use super::{decrypt_with_key, encrypt_with_key};
+    use super::{decode_key, decrypt_with_key, encrypt_with_key};
+    use base64::{engine::general_purpose::STANDARD, Engine};
+
+    #[test]
+    fn validates_configured_key_material() {
+        assert!(decode_key("not-base64").is_err());
+        assert!(decode_key(&STANDARD.encode([3u8; 31])).is_err());
+        assert_eq!(decode_key(&STANDARD.encode([3u8; 32])).unwrap(), [3u8; 32]);
+    }
 
     #[test]
     fn encrypts_with_random_nonce_and_round_trips() {

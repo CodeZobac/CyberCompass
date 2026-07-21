@@ -1,122 +1,116 @@
-# Pull Request: Persist Progress and Choice History
+# Pull Request: Viral Disinformation Simulation and Localized Online Training
 
-## Description
+## Branch
 
-This pull request introduces authenticated, cross-device persistence for cybersecurity challenge progress and choice history. It also adds offline-first mutation storage, deterministic synchronization, resumable AI simulations, encrypted sensitive simulation state, and richer progress exports.
+`US-5/Viral-Disinformation-Social-Media-Simulation`
 
-Anonymous learners can continue working locally without a connection. Their queued choices are associated with their account and synchronized after authentication and reconnection.
+## Summary
 
-## Architecture
+This branch delivers the persistent viral-disinformation simulation, repairs simulation lifecycle and analytics, refreshes the shared learning experience, and makes CyberCompass explicitly online-only. It also completes English/European Portuguese localization for the cyberbullying simulation and secures resumable cyberbullying state with required encryption configuration.
 
-```mermaid
-flowchart LR
-    UI[Next.js UI] --> IDB[IndexedDB cache and mutation queue]
-    UI --> Routes[Next.js route handlers]
-    Routes -->|Short-lived JWT| DB[Axum database service]
-    DB --> PG[(Supabase PostgreSQL)]
-    UI <-->|Restore protocol| AI[Axum AI WebSocket service]
+Learners can complete fictional disinformation feeds of 3, 5, or 8 posts, receive streamed AI comments and algorithm-impact feedback, and finish with an authoritative database-backed analysis. Quiz cases and simulations now contribute to unified profile statistics and milestones.
+
+## Architecture and Public Interfaces
+
+- Browser HTTP traffic remains behind Next.js route handlers; database mutations stay in the database service and real-time simulation events stay in the AI WebSocket service.
+- Disinformation WebSocket client events: `disinformation_start`, `scroll_past`, `report`, `like`, and `share`.
+- Disinformation server events: `feed_post`, `comment_delta`, `post_ready`, `impact_update`, and `disinformation_complete`.
+- Cyberbullying `simulation_start` and `simulation_restore` payloads carry `locale`; active-session responses include the stored simulation locale.
+- The AI service retains locale as non-transcript session metadata and applies it to participant dialogue, safety guidance, orchestration reasons, errors, and calibration reports.
+- Missing or invalid progress encryption returns HTTP 503 for resumable-state operations instead of an opaque HTTP 500.
+- Public signed-out challenge discovery uses the localized `/api/v1/challenges/catalog` endpoint without exposing answer options; authenticated users retain the full protected challenge endpoint.
+- AI observability preserves `interaction.session -> orchestration.flow -> operation.unit/model.inference`, grouped by simulation session ID with content sanitization and provider usage capture.
+
+## Simulations and Scoring
+
+- Disinformation sessions persist ordered, idempotent interactions and finalize transactionally on the last post.
+- Appropriate actions build a capped correct-item streak; inappropriate actions reset it. Reaction time is educational context only and never changes score.
+- Harmful amplification is tracked independently from competency score.
+- Cyberbullying completion remains retryable and persists aggregate results even when sensitive report encryption is unavailable.
+- Cyberbullying resume state is encrypted when a valid key is configured; locale-mismatched sessions are not resumed into the wrong language.
+- Maya and other role output is constrained to group-chat messages. Maya's prompt explicitly forbids stage directions, narration, physical actions, facial expressions, and internal thoughts.
+- Rex remains confrontational, defensive, mocking, and socially pressuring, while strong or uncensored profanity is forbidden; emphasis is limited to mild, softened, or partially censored expressions.
+- The cyberbullying intervention field sends with Enter, keeps Shift+Enter for new lines, and respects IME composition.
+
+## Localized Online Experience
+
+- The signed-out landing page, Google-only sign-in, navbar, footer, category dossiers, challenge flow, profile, and simulations use the shared neo-brutalist visual language.
+- English and European Portuguese catalogs cover the complete cyberbullying interface and AI-visible narrative.
+- CyberCompass is now online-only: localized application routes use a connection-required gate, progress failures surface visibly, and mutations are no longer queued for offline synchronization.
+- Guest category cards remain discoverable and route through sign-in with validated localized callback URLs.
+- Legacy offline UI, queueing services, and unused dependencies were removed.
+
+## Analytics and Milestones
+
+- Completed quiz cases and simulations count as equally weighted learning activities.
+- Activity history and current/longest streaks use real completion dates.
+- Category cards show simulation attempt counts and latest scores without changing finite quiz denominators.
+- Simulation completion immediately invalidates cached profile analytics and achievements.
+- Milestones cover first simulation, simulation scores of at least 80, and a low-amplification disinformation streak.
+- Versioned frontend analytics keys and legacy-field fallbacks remain safe during rolling restarts.
+
+## Database Migrations
+
+- `007_disinformation_simulation.sql`: adds disinformation session fields, ordered interactions, and localized seeded scenarios.
+- `008_disinformation_post_count.sql`: adds the immutable original expected-post-count constraint.
+- `009_disinformation_post_count_options.sql`: restricts valid post counts to exactly 3, 5, or 8 without modifying migration 008.
+- `010_simulation_analytics_repair.sql`: adds completion timestamps, repairs legacy active sessions, enforces one active session per user/type, adds milestone uniqueness, and backfills eligible milestones.
+
+Migration 010 was previously applied successfully to the configured Supabase database. Apply pending migrations elsewhere with:
+
+```bash
+make -C backend migrate-db
 ```
-
-### Database and API
-
-- Adds versioned API endpoints for retrieving progress, recording choices, and synchronizing offline events:
-  - `GET /api/v1/progress`
-  - `POST /api/v1/progress`
-  - `POST /api/v1/progress/sync`
-- Stores every choice as an immutable event with a client-generated UUID, device identifier, occurrence timestamp, server receipt timestamp, and server-validated outcome.
-- Maintains an aggregated `user_challenge_progress` record for efficient profile and challenge queries.
-- Deduplicates repeated sync requests by `client_event_id` and applies newer aggregate state deterministically.
-- Records batch synchronization statistics in `progress_sync_log`.
-- Documents all new request and response types in the generated Utoipa OpenAPI specification.
-
-### Authentication and Security
-
-- Strengthens Rust JWT validation with mandatory signing configuration, issuer, audience, and expiration checks.
-- Uses short-lived backend bearer tokens derived from authenticated NextAuth sessions.
-- Removes the unused browser Supabase client and custom NextAuth Supabase adapter.
-- Encrypts simulation conversations, pending input, and detailed calibration reports with AES-256-GCM before database persistence.
-- Uses a random nonce for every encryption operation and records the encryption key version for rotation support.
-- Keeps identifiers and numerical metrics queryable while excluding email addresses and raw transcripts from progress exports.
-
-### Offline Progress
-
-- Replaces the manual localStorage React Query cache with `PersistQueryClientProvider` and an asynchronous `idb-keyval` persister.
-- Stores pending mutations in IndexedDB with stable event and device identifiers.
-- Retries queued mutations on startup, reconnection, foreground activity, and explicit synchronization.
-- Removes only events explicitly acknowledged by the server; failed and unauthenticated events remain queued.
-- Uses idempotent batch requests during normal synchronization and page teardown.
-
-### Resumable Simulations
-
-- Adds authenticated endpoints to save simulation snapshots and retrieve the latest active simulation:
-  - `PUT /api/v1/simulations/{id}/state`
-  - `GET /api/v1/simulations/active`
-- Saves turn, difficulty, emotional intensity, active role, pause state, safety state, conversation, and pending input.
-- Restores the latest incomplete session instead of creating a duplicate session when the learner returns.
-- Adds the `simulation_restore` WebSocket event so the AI service can rebuild its in-memory conversation context.
-- Keeps simulation state locally while offline and continues after connectivity returns.
-
-### Profile Export
-
-- Extends JSON and PDF report data with timestamped choice outcomes and simulation performance metrics.
-- Returns a consistent export payload for both formats.
-- Omits account email and full simulation transcripts by default.
-
-## Database Migration
-
-Migration `006_persistent_progress.sql` adds:
-
-- `challenge_choice_history` with idempotency and history indexes.
-- Device and failure metadata on `progress_sync_log`.
-- Resumable and encrypted state fields on `simulation_sessions`.
-- An index for retrieving each user's most recent active simulation.
-
-The migration is forward-only and is applied by the database service during startup.
 
 ## Configuration
 
-The database service requires the following values:
+The AI service supports the existing provider variables, including:
 
 ```env
-JWT_SECRET=replace-with-a-strong-shared-secret
-JWT_ISSUER=cybercompass-web
-JWT_AUDIENCE=cybercompass-api
+OLLAMA_HOST=http://ai-service:11434
+OLLAMA_MODEL=cyber-compass:latest
+GEMINI_API_KEY=YOUR_GOOGLE_GEMINI_API_KEY
+GEMINI_MODEL=gemini-3.5-flash
+```
+
+The database service requires a base64-encoded 32-byte key for secure cyberbullying resume state:
+
+```env
+# Generate with: openssl rand -base64 32
 PROGRESS_ENCRYPTION_KEY=base64-encoded-32-byte-key
 PROGRESS_ENCRYPTION_KEY_VERSION=1
 ```
 
-`JWT_SECRET`, `JWT_ISSUER`, and `JWT_AUDIENCE` must match the Next.js application configuration. Secrets must remain in ignored environment files.
-
-## Dependencies
-
-- Adds Rust `aes-gcm` and `base64` dependencies for authenticated encryption.
-- Adds `@tanstack/react-query-persist-client` for asynchronous React Query restoration.
-- Removes `@tanstack/query-sync-storage-persister` because IndexedDB is asynchronous.
-- Removes `@supabase/supabase-js` from the frontend; PostgreSQL access now remains in the Rust database service.
+Docker Compose requires `PROGRESS_ENCRYPTION_KEY`. Secrets remain in ignored environment files and are never committed.
 
 ## Verification
 
 | Check | Result |
 |---|---:|
 | `cd app && npx tsc --noEmit` | Passed |
-| `cd backend/database-service && cargo test` | 2 passed |
-| `cd backend/database-service && cargo check` | Passed |
-| `cd backend/ai-service && cargo test` | 12 passed |
+| `jq empty app/messages/en.json app/messages/pt.json` | Passed |
+| `cd backend/ai-service && cargo test` | 19 passed |
 | `cd backend/ai-service && cargo check` | Passed |
+| `cd backend/database-service && cargo test` | 7 passed |
+| `cd backend/database-service && cargo check` | Passed with existing dead-code warnings |
+| `docker compose config --quiet` | Passed; optional provider-key warnings only |
 | `git diff --check` | Passed |
 
-Database migration execution against a live Supabase instance and browser-level cross-device testing were not performed in this environment.
+## Logical Commits
 
-## Commits
-
-- `feat(progress): add secure persistence and sync APIs`
-- `feat(app): persist progress offline and resume simulations`
-- `feat(ai): restore persisted simulation conversations`
-- `docs(repo): standardize AI commit and PR workflow`
+- `feat(simulation): persist disinformation results and analytics`
+- `feat(ui): redesign navigation and learning routes`
+- `docs(project): document simulation delivery`
+- `feat(app): refresh localized online training experience`
+- `feat(ai): localize cyberbullying roleplay`
+- `feat(simulation): secure resumable progress`
+- `docs(pr): refresh branch delivery notes`
+- `feat(ai): soften Rex profanity`
+- `docs(pr): finalize Rex tone guidance`
 
 ## Reviewer Notes
 
-- Verify that the production encryption key decodes to exactly 32 bytes before deployment.
-- Exercise repeated and out-of-order offline batches to confirm idempotent synchronization.
-- Confirm that an incomplete simulation resumes after page teardown and service reconnection.
-- Review the export payload to ensure sensitive text remains excluded.
+- Restart both database and AI services so running processes load the encryption error mapping, locale-aware WebSocket behavior, and updated role prompts.
+- Configure `PROGRESS_ENCRYPTION_KEY` before starting Docker Compose or any environment that needs resumable cyberbullying state.
+- Exercise Portuguese cyberbullying start/restore, Enter and Shift+Enter behavior, safety pause/resume, manual completion, and final report persistence.
+- Exercise one full disinformation run and confirm the dashboard/profile refresh immediately after completion.

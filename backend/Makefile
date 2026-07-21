@@ -1,4 +1,4 @@
-.PHONY: all run run-db run-ai build build-db build-ai clean test
+.PHONY: all run run-db run-ai migrate-db build build-db build-ai clean test
 
 all: run
 
@@ -16,6 +16,12 @@ run-db:
 run-ai:
 	@echo "Starting ai-service..."
 	cd ai-service && RUST_LOG=$${RUST_LOG:-zeroclaw_service=debug,tower_http=debug,info} cargo run
+
+# Apply all pending database-service SQLx migrations.
+# DATABASE_URL may be exported by the shell or defined in database-service/.env.
+migrate-db:
+	@echo "Applying database-service migrations..."
+	cd database-service && cargo sqlx migrate run
 
 # Build both services
 build: build-db build-ai

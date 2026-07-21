@@ -1,5 +1,4 @@
 import { Suspense } from 'react';
-import { getChallengesByCategorySlug } from '@lib/challenges';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@lib/auth';
 import ListChallenges from '@/components/ListChallenges';
@@ -17,15 +16,13 @@ interface PageProps {
 
 async function DisinformationChallenges({ locale }: { locale: string }) {
   const session = await getServerSession(authOptions);
-  const challenges = await getChallengesByCategorySlug('disinformation', locale);
 
   return (
     <main>
       <Header />
       <ListChallenges 
-        challenges={challenges} 
         userId={session?.user?.id}
-        categoryName="Disinformation" 
+        categorySlug="disinformation"
       />
       <Footer />
     </main>

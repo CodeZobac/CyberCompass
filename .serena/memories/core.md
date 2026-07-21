@@ -24,4 +24,10 @@ CyberCompass is a cyber-ethics education platform split into three services.
 - Coding and architecture conventions: `mem:project/conventions`
 - Completion workflow: `mem:project/task_completion`
 - Product roadmap/user-story intent: `mem:project/user_stories`
+- Viral disinformation feed simulation contracts and scoring: `mem:features/disinformation_simulation`
+- Simulation persistence, migration 010, milestones, and unified analytics: `mem:features/simulation_persistence_analytics`
+- Shared navbar/account menu/footer visual contract: `mem:frontend/navigation_footer_design`
+- Signed-out home-page visual and content contract: `mem:frontend/guest_landing_design`
+- Category landing and case-file training experience: `mem:frontend/category_training_routes`
+- Profile learning-record information architecture: `mem:frontend/profile_learning_record`
 - AI observability, privacy, usage, and OTLP TLS: `mem:architecture/ai_observability`

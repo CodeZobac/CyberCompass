@@ -66,8 +66,11 @@ export function transformAnalytics(data: Record<string, any>): Record<string, un
   return {
     totalChallenges: data.total_challenges,
     completedChallenges: data.completed_challenges,
+    totalActivities: data.total_activities ?? data.completed_challenges ?? 0,
+    completedSimulations: data.completed_simulations ?? 0,
     completionRate: data.completion_rate,
     averageScore: data.average_score,
+    averageLearningScore: data.average_learning_score ?? data.average_score ?? 0,
     ethicalDevelopmentScore: data.ethical_development_score,
     categoryBreakdown: (data.category_breakdown ?? []).map((c: Record<string, any>) => ({
       category: c.category,
@@ -76,10 +79,15 @@ export function transformAnalytics(data: Record<string, any>): Record<string, un
       total: c.total,
       accuracy: c.accuracy,
       averageDifficulty: c.average_difficulty,
+      simulationsCompleted: c.simulations_completed ?? 0,
+      averageSimulationScore: c.average_simulation_score ?? undefined,
+      latestSimulationScore: c.latest_simulation_score ?? undefined,
     })),
     recentActivity: (data.recent_activity ?? []).map((r: Record<string, any>) => ({
       date: r.date,
       challengesCompleted: r.challenges_completed,
+      simulationsCompleted: r.simulations_completed ?? 0,
+      activitiesCompleted: r.activities_completed ?? r.challenges_completed ?? 0,
       score: r.score,
     })),
     achievements: data.achievements ?? [],
@@ -98,6 +106,14 @@ export function transformAnalytics(data: Record<string, any>): Record<string, un
       percentile: pc.percentile ?? 0,
       averagePeerScore: pc.average_peer_score ?? 0,
     },
+    simulationSummaries: (data.simulation_summaries ?? []).map((summary: Record<string, any>) => ({
+      simulationType: summary.simulation_type,
+      completed: summary.completed,
+      averageScore: summary.average_score,
+      bestScore: summary.best_score,
+      latestScore: summary.latest_score,
+      latestCompletedAt: summary.latest_completed_at,
+    })),
   };
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
@@ -154,6 +170,7 @@ interface ProxyOptions {
   body?: unknown;
   searchParams?: Record<string, string>;
   headers?: Record<string, string>;
+  requireAuth?: boolean;
 }
 
 export async function proxyToBackend({
@@ -191,11 +208,34 @@ export async function proxyJson(
   opts: ProxyOptions,
   transform?: (data: unknown) => unknown,
 ): Promise<NextResponse> {
-  const token = await getBackendToken();
-  if (!token) return unauthorized();
+  if (opts.requireAuth !== false) {
+    const token = await getBackendToken();
+    if (!token) return unauthorized();
+  }
 
-  const response = await proxyToBackend(opts);
-  const data = await response.json();
-  const transformed = transform ? transform(data) : data;
-  return NextResponse.json(transformed, { status: response.status });
+  try {
+    const response = await proxyToBackend(opts);
+    const rawBody = await response.text();
+    let data: unknown;
+    try {
+      data = rawBody ? JSON.parse(rawBody) : {};
+    } catch {
+      console.error(
+        `Backend returned a non-JSON response for ${opts.method} ${opts.path}:`,
+        rawBody.slice(0, 500),
+      );
+      return NextResponse.json(
+        { error: response.ok ? 'Backend returned an invalid response' : 'Backend request failed' },
+        { status: response.ok ? 502 : response.status },
+      );
+    }
+    const transformed = transform ? transform(data) : data;
+    return NextResponse.json(transformed, { status: response.status });
+  } catch (error) {
+    console.error(`Backend request failed for ${opts.method} ${opts.path}:`, error);
+    return NextResponse.json(
+      { error: 'Backend service is unavailable' },
+      { status: 502 },
+    );
+  }
 }

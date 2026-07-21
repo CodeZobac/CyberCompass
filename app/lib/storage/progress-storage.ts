@@ -18,22 +18,6 @@ interface ProgressDB extends DBSchema {
       deviceId?: string;
     };
   };
-  syncQueue: {
-    key: number;
-    value: {
-      id?: number;
-      action: 'submit' | 'update' | 'delete';
-      challengeId: string;
-      selectedOptionId?: string;
-      isCompleted: boolean;
-      timestamp: number;
-      retryCount: number;
-      sessionId: string;
-      clientEventId?: string;
-      deviceId?: string;
-      occurredAt?: string;
-    };
-  };
   metadata: {
     key: string;
     value: any;
@@ -43,7 +27,7 @@ interface ProgressDB extends DBSchema {
 class ProgressStorage {
   private db: IDBPDatabase<ProgressDB> | null = null;
   private dbName = 'cybercompass-progress';
-  private dbVersion = 2;
+  private dbVersion = 3;
 
   async init(): Promise<void> {
     try {
@@ -54,12 +38,10 @@ class ProgressStorage {
             db.createObjectStore('progress', { keyPath: 'challengeId' });
           }
 
-          // Create sync queue store
-          if (!db.objectStoreNames.contains('syncQueue')) {
-            db.createObjectStore('syncQueue', { 
-              keyPath: 'id', 
-              autoIncrement: true 
-            });
+          // Offline mutations are no longer supported; remove the legacy queue.
+          const legacyDb = db as unknown as { objectStoreNames: DOMStringList; deleteObjectStore(name: string): void };
+          if (legacyDb.objectStoreNames.contains('syncQueue')) {
+            legacyDb.deleteObjectStore('syncQueue');
           }
 
           // Create metadata store
@@ -68,6 +50,7 @@ class ProgressStorage {
           }
         },
       });
+      localStorage.removeItem('sync_queue');
     } catch (error) {
       console.warn('IndexedDB not available, falling back to localStorage:', error);
     }
@@ -178,99 +161,6 @@ class ProgressStorage {
       }
       
       keysToRemove.forEach(key => localStorage.removeItem(key));
-    }
-  }
-
-  // Queue failed mutations for retry
-  async queueForSync(mutation: {
-    action: 'submit' | 'update' | 'delete';
-    challengeId: string;
-    selectedOptionId?: string;
-    isCompleted: boolean;
-    sessionId: string;
-    clientEventId?: string;
-    deviceId?: string;
-    occurredAt?: string;
-  }): Promise<void> {
-    const queueItem = {
-      ...mutation,
-      timestamp: Date.now(),
-      retryCount: 0,
-    };
-
-    try {
-      if (this.db) {
-        await this.db.add('syncQueue', queueItem);
-      } else {
-        throw new Error('IndexedDB not available');
-      }
-    } catch (error) {
-      // Fallback to localStorage queue
-      const queueKey = 'sync_queue';
-      const existingQueue = localStorage.getItem(queueKey);
-      const queue = existingQueue ? JSON.parse(existingQueue) : [];
-      queue.push({ ...queueItem, id: Date.now() });
-      localStorage.setItem(queueKey, JSON.stringify(queue));
-    }
-  }
-
-  // Get pending sync items
-  async getPendingSyncItems(): Promise<any[]> {
-    try {
-      if (this.db) {
-        return await this.db.getAll('syncQueue');
-      } else {
-        throw new Error('IndexedDB not available');
-      }
-    } catch (error) {
-      // Fallback to localStorage
-      const stored = localStorage.getItem('sync_queue');
-      return stored ? JSON.parse(stored) : [];
-    }
-  }
-
-  // Remove sync item after successful sync
-  async removeSyncItem(id: number): Promise<void> {
-    try {
-      if (this.db) {
-        await this.db.delete('syncQueue', id);
-      } else {
-        throw new Error('IndexedDB not available');
-      }
-    } catch (error) {
-      // Fallback to localStorage
-      const stored = localStorage.getItem('sync_queue');
-      if (stored) {
-        const queue = JSON.parse(stored);
-        const filtered = queue.filter((item: any) => item.id !== id);
-        localStorage.setItem('sync_queue', JSON.stringify(filtered));
-      }
-    }
-  }
-
-  // Update retry count for failed sync
-  async incrementRetryCount(id: number): Promise<void> {
-    try {
-      if (this.db) {
-        const item = await this.db.get('syncQueue', id);
-        if (item) {
-          item.retryCount += 1;
-          await this.db.put('syncQueue', item);
-        }
-      } else {
-        throw new Error('IndexedDB not available');
-      }
-    } catch (error) {
-      // Fallback to localStorage
-      const stored = localStorage.getItem('sync_queue');
-      if (stored) {
-        const queue = JSON.parse(stored);
-        const itemIndex = queue.findIndex((item: any) => item.id === id);
-        if (itemIndex !== -1) {
-          queue[itemIndex].retryCount += 1;
-          localStorage.setItem('sync_queue', JSON.stringify(queue));
-        }
-      }
     }
   }
 

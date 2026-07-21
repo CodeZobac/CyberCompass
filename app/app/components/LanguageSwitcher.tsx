@@ -53,14 +53,14 @@ export default function LanguageSwitcher() {
   };
 
   return (
-    <div className="ml-4">
+    <div>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button size="sm" className='bg-black text-white hover:bg-gray-800'>
+          <Button size="sm" className="rounded-none border-2 border-black bg-white font-mono font-black text-black shadow-[3px_3px_0_0_#000] hover:translate-x-0.5 hover:translate-y-0.5 hover:bg-yellow-200 hover:shadow-none">
             {locale.toUpperCase()}
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent className="w-20 bg-white"> 
+        <DropdownMenuContent className="w-24 rounded-none border-4 border-black bg-[#fffdf5] shadow-[5px_5px_0_0_#000]">
           <DropdownMenuLabel>Select your language</DropdownMenuLabel>
           <DropdownMenuSeparator />
           <DropdownMenuRadioGroup value={locale} onValueChange={switchLocale}>

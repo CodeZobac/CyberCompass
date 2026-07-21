@@ -3,6 +3,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 export type SimulationRole = 'victim' | 'attacker' | 'mediator';
+export type FeedAction = 'scroll_past' | 'report' | 'like' | 'share';
+export interface FeedPost {
+  id: string;
+  sequence: number;
+  total: number;
+  author: string;
+  handle: string;
+  body: string;
+  topic: string;
+}
 export interface CalibrationReport {
   overall_score: number;
   outcome_effectiveness: number;
@@ -30,6 +40,11 @@ export type SimulationEvent =
   | { event: 'safety_pause'; data: { category: string; level: 'conduct' | 'critical'; guidance: string } }
   | { event: 'simulation_complete'; data: { reason: string; interventionCount: number; report: CalibrationReport } }
   | { event: 'turn_complete'; data: Record<string, never> }
+  | { event: 'feed_post'; data: FeedPost }
+  | { event: 'comment_delta'; data: { postId: string; commentId: string; author: string; text: string } }
+  | { event: 'post_ready'; data: { postId: string; sequence: number } }
+  | { event: 'impact_update'; data: { postId: string; sequence: number; credibility: 'misleading' | 'credible' | 'ambiguous'; action: FeedAction; baseScore: number; streak: number; streakBonus: number; itemScore: number; amplificationDelta: number; elapsedMs: number; feedback: string; explanation: string; cues: string[] } }
+  | { event: 'disinformation_complete'; data: { postCount: number; overallScore: number; longestStreak: number; harmfulAmplification: number } }
   | { event: 'error'; data: { text: string; recoverable?: boolean } };
 
 interface Options {

@@ -19,6 +19,8 @@ use crate::error::ServerError;
 #[openapi(
     paths(
         handlers::get_challenges,
+        handlers::get_challenges_v1,
+        handlers::get_challenge_catalog,
         handlers::record_progress,
         handlers::submit_question,
         handlers::get_progress,
@@ -44,11 +46,16 @@ use crate::error::ServerError;
         handlers::complete_simulation,
         handlers::get_active_simulation,
         handlers::save_simulation_state,
+        handlers::create_disinformation_simulation,
+        handlers::record_disinformation_interaction,
+        handlers::get_disinformation_results,
     ),
     components(schemas(
         models::challenge::ChallengeCategory,
         models::challenge::Challenge,
         models::challenge::ChallengeWithI18n,
+        models::challenge::ChallengeCatalogItem,
+        models::challenge::ChallengeCatalogResponse,
         models::challenge::ChallengeOptionWithI18n,
         models::challenge::RecordProgressRequest,
         models::challenge::RecordProgressResponse,
@@ -72,6 +79,7 @@ use crate::error::ServerError;
         models::profile::ProfileAnalytics,
         models::profile::CategoryBreakdown,
         models::profile::RecentActivity,
+        models::profile::SimulationSummary,
         models::profile::UserAchievement,
         models::profile::WeakArea,
         models::profile::StreakData,
@@ -92,6 +100,11 @@ use crate::error::ServerError;
         models::simulation::CompleteSimulationRequest,
         models::simulation::SaveSimulationStateRequest,
         models::simulation::ResumableSimulation,
+        models::disinformation::CreateDisinformationSimulationRequest,
+        models::disinformation::DisinformationSimulationSession,
+        models::disinformation::RecordDisinformationInteractionRequest,
+        models::disinformation::DisinformationInteraction,
+        models::disinformation::DisinformationResult,
     )),
     modifiers(&SecurityAddon),
     tags(
@@ -147,11 +160,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .allow_headers(Any);
 
     let public_routes = Router::new()
+        .route("/api/v1/challenges/catalog", get(handlers::get_challenge_catalog))
         .route("/api/progress/anonymous", post(handlers::record_anonymous_progress))
         .route("/api/progress/beacon", post(handlers::beacon_sync));
 
     let authenticated_routes = Router::new()
         .route("/api/challenges", get(handlers::get_challenges).post(handlers::record_progress))
+        .route("/api/v1/challenges", get(handlers::get_challenges_v1))
         .route("/api/challenges/submit", post(handlers::submit_question))
         .route("/api/progress", get(handlers::get_progress))
         .route("/api/v1/progress", get(handlers::get_progress_v1).post(handlers::record_progress_v1))
@@ -168,9 +183,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/admin/questions/{id}/approve", post(handlers::approve_question))
         .route("/api/profile/export", post(handlers::export_profile))
         .route("/api/v1/simulations", post(handlers::create_simulation))
-        .route("/api/v1/simulations/{id}/complete", put(handlers::complete_simulation))
-        .route("/api/v1/simulations/{id}/state", put(handlers::save_simulation_state))
+        .route("/api/v1/simulations/:id/complete", put(handlers::complete_simulation))
+        .route("/api/v1/simulations/:id/state", put(handlers::save_simulation_state))
         .route("/api/v1/simulations/active", get(handlers::get_active_simulation))
+        .route("/api/v1/simulations/disinformation", post(handlers::create_disinformation_simulation))
+        .route("/api/v1/simulations/:id/interactions", post(handlers::record_disinformation_interaction))
+        .route("/api/v1/simulations/:id/results", get(handlers::get_disinformation_results))
         .layer(axum::middleware::from_fn_with_state(
             pool.clone(),
             crate::middleware::auth_middleware,

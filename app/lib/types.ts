@@ -109,8 +109,11 @@ export type ProgressSnapshot = {
 export type ProfileAnalytics = {
   totalChallenges: number;
   completedChallenges: number;
+  totalActivities: number;
+  completedSimulations: number;
   completionRate: number;
   averageScore: number;
+  averageLearningScore: number;
   ethicalDevelopmentScore: number;
   categoryBreakdown: Array<{
     category: string;
@@ -119,10 +122,15 @@ export type ProfileAnalytics = {
     total: number;
     accuracy: number;
     averageDifficulty: number;
+    simulationsCompleted: number;
+    averageSimulationScore?: number;
+    latestSimulationScore?: number;
   }>;
   recentActivity: Array<{
     date: string;
     challengesCompleted: number;
+    simulationsCompleted: number;
+    activitiesCompleted: number;
     score: number;
   }>;
   achievements: UserAchievement[];
@@ -141,6 +149,14 @@ export type ProfileAnalytics = {
     percentile: number;
     averagePeerScore: number;
   };
+  simulationSummaries: Array<{
+    simulationType: 'cyberbullying' | 'disinformation' | string;
+    completed: number;
+    averageScore: number;
+    bestScore: number;
+    latestScore: number;
+    latestCompletedAt: string;
+  }>;
 };
 
 export type ChartDataPoint = {
