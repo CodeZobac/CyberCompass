@@ -1,293 +1,199 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import Image from "next/image";
-import { useRouter } from 'next/navigation'; 
-import { useTranslations } from 'next-intl';
-import { Button } from "./ui/button";
-import { 
-  Dialog,
-  DialogContent, 
-  DialogDescription, 
-  DialogFooter, 
-  DialogHeader, 
-  DialogTitle 
-} from "./ui/retrodialog";
-import { RetroCard, RetroCardHeader, RetroCardTitle, RetroCardDescription } from "./Card";
-import { motion } from "framer-motion";
+import Link from "next/link";
+import { useLocale, useTranslations } from "next-intl";
+import {
+  ArrowDown,
+  ArrowRight,
+  Bot,
+  Check,
+  Fish,
+  LogIn,
+  Newspaper,
+  ScanSearch,
+  ShieldCheck,
+  Sparkles,
+  Target,
+  type LucideIcon,
+} from "lucide-react";
 
+type CategorySlug = "deepfakes" | "disinformation" | "cyberbullying" | "catfishing";
 
-const cyberthreats = [
-  {
-    title: "Deepfakes",
-    description: "AI-generated content that can convincingly impersonate real people",
-    icon: "/file.svg",
-    color: "from-blue-500/20 to-purple-500/20",
-    activeColor: "from-blue-500/30 to-purple-500/30",
-    key: "deepfakes"
-  },
-  {
-    title: "Disinformation",
-    description: "False information deliberately spread mainly in social media to deceive other people",
-    icon: "/globe.svg",
-    color: "from-amber-500/20 to-orange-500/20",
-    activeColor: "from-amber-500/30 to-orange-500/30",
-    key: "disinformation"
-  },
-  {
-    title: "Cyberbullying",
-    description: "Using digital platforms to harass, threaten, or intimidate others",
-    icon: "/window.svg",
-    color: "from-red-500/20 to-rose-500/20",
-    activeColor: "from-red-500/30 to-rose-500/30",
-    key: "cyberbullying"
-  },
-  {
-    title: "Catfishing",
-    description: "Creating fake online identities to deceive others into relationships",
-    icon: "/window.svg",
-    color: "from-emerald-500/20 to-teal-500/20",
-    activeColor: "from-emerald-500/30 to-teal-500/30",
-    key: "catfishing"
-  }
+interface CategoryCard {
+  slug: CategorySlug;
+  icon: LucideIcon;
+  color: string;
+  number: string;
+}
+
+const categories: CategoryCard[] = [
+  { slug: "deepfakes", icon: Bot, color: "bg-blue-300", number: "01" },
+  { slug: "disinformation", icon: Newspaper, color: "bg-amber-300", number: "02" },
+  { slug: "cyberbullying", icon: ShieldCheck, color: "bg-red-300", number: "03" },
+  { slug: "catfishing", icon: Fish, color: "bg-emerald-300", number: "04" },
 ];
 
+const localized = (locale: string, path: string) =>
+  locale === "en" ? path : `/${locale}${path}`;
+
 export default function Body() {
-  const [activeIndex, setActiveIndex] = useState(0);
-  const [showDialog, setShowDialog] = useState(false);
-  const [statistics, setStatistics] = useState({ users: 0, challenges: 0, success: 0 });
-  const router = useRouter(); 
-  // Translation hooks
-  const heroT = useTranslations('hero');
-  const statsT = useTranslations('stats');
-  const threatsT = useTranslations('threats');
-  const howItWorksT = useTranslations('howItWorks');
-  const ctaT = useTranslations('cta');
-  const dialogT = useTranslations('dialog');
-  
-  // Animate counter
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setStatistics(prev => ({
-        users: prev.users < 10000 ? prev.users + 100 : prev.users,
-        challenges: prev.challenges < 25000 ? prev.challenges + 250 : prev.challenges,
-        success: prev.success < 85 ? prev.success + 1 : prev.success
-      }));
-    }, 30);
-    
-    return () => clearInterval(interval);
-  }, []);
-  
-  // Rotate through threats
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setActiveIndex(prevIndex => (prevIndex + 1) % cyberthreats.length);
-    }, 3000);
-    
-    return () => clearInterval(interval);
-  }, []);
+  const locale = useLocale();
+  const t = useTranslations("landing");
 
   return (
-    <div className="flex flex-col min-h-screen bg-gradient-to-b from-bg to-accent/5">
-      {/* Hero Section */}
-      <section className="relative py-20 px-6 flex flex-col items-center text-center">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8 }}
-          className="max-w-4xl mx-auto"
-        >
-          <h1 className="text-5xl md:text-6xl font-bold mb-6 bg-gradient-to-r from-accent to-primary bg-clip-text text-transparent">
-            {heroT('title')}
-          </h1>
-          <p className="text-xl text-muted-fg mb-10 max-w-3xl mx-auto">
-            {heroT('description')}
-          </p>
-          <Button 
-            size="lg" 
-            variant="brutal" 
-            onClick={() => setShowDialog(true)}
-          >
-            {heroT('button')}
-          </Button>
-        </motion.div>
-        
-        {/* Floating graphics */}
-        <div className="absolute top-0 left-0 w-full h-full overflow-hidden -z-10 opacity-70">
-          <div className="absolute top-20 left-20 w-40 h-40 bg-accent/10 rounded-full blur-3xl"></div>
-          <div className="absolute bottom-40 right-20 w-60 h-60 bg-primary/10 rounded-full blur-3xl"></div>
-          <div className="absolute top-60 right-40 w-20 h-20 bg-warning/20 rounded-full blur-xl"></div>
-        </div>
-      </section>
+    <div className="min-h-screen bg-[#f7f5ef] text-black">
+      <section className="relative overflow-hidden border-b-4 border-black px-4 py-8 sm:px-6 sm:py-12 lg:py-16">
+        <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,#0000000a_1px,transparent_1px),linear-gradient(to_bottom,#0000000a_1px,transparent_1px)] bg-[size:24px_24px]" />
+        <div className="relative mx-auto grid max-w-7xl overflow-hidden border-4 border-black bg-white shadow-[10px_10px_0_0_#000] lg:grid-cols-[1.3fr_.7fr]">
+          <div className="relative overflow-hidden border-b-4 border-black bg-blue-500 p-6 text-white sm:p-10 lg:border-b-0 lg:border-r-4 lg:p-14">
+            <div className="absolute -right-20 -top-20 size-64 rounded-full border-[34px] border-white/15" />
+            <div className="absolute -bottom-16 right-20 size-40 rotate-12 border-[22px] border-black/10" />
 
-      {/* Stats Section */}
-      <section className="py-16 px-6">
-        <div className="max-w-7xl mx-auto">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            <RetroCard className="bg-muted/50 backdrop-blur-sm rounded-xl">
-              <RetroCardHeader>
-                <RetroCardTitle className="text-3xl font-bold text-accent normal-case">{statistics.users.toLocaleString()}+</RetroCardTitle>
-                <RetroCardDescription className="text-muted-fg">{statsT('usersTrained')}</RetroCardDescription>
-              </RetroCardHeader>
-            </RetroCard>
-            <RetroCard className="bg-muted/50 backdrop-blur-sm rounded-xl">
-              <RetroCardHeader>
-                <RetroCardTitle className="text-3xl font-bold text-primary normal-case">{statistics.challenges.toLocaleString()}+</RetroCardTitle>
-                <RetroCardDescription className="text-muted-fg">{statsT('challengesCompleted')}</RetroCardDescription>
-              </RetroCardHeader>
-            </RetroCard>
-            <RetroCard className="bg-muted/50 backdrop-blur-sm rounded-xl">
-              <RetroCardHeader>
-                <RetroCardTitle className="text-3xl font-bold text-success normal-case">{statistics.success}%</RetroCardTitle>
-                <RetroCardDescription className="text-muted-fg">{statsT('improvedAwareness')}</RetroCardDescription>
-              </RetroCardHeader>
-            </RetroCard>
-          </div>
-        </div>
-      </section>
-
-      {/* Threats Section */}
-      <section className="py-20 px-6">
-        <div className="max-w-7xl mx-auto">
-          <h2 className="text-3xl font-bold mb-2 text-center">{threatsT('sectionTitle')}</h2>
-          <p className="text-muted-fg text-center mb-12 max-w-3xl mx-auto">
-            {threatsT('sectionDescription')}
-          </p>
-          
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {cyberthreats.map((threat, index) => (
-              <motion.div
-                key={threat.title}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5, delay: index * 0.1 }}
-                onClick={() => setActiveIndex(index)}
-              >
-                <RetroCard 
-                  className={`group relative rounded-xl cursor-pointer 
-                    ${index === activeIndex ? 'ring-2 ring-accent' : ''} `}
-                >
-                  {/* <div className={`absolute inset-0 bg-gradient-to-br ${threat.color} ${threat.hoverColor} rounded-xl -z-10 transition-all duration-300`}></div>  */}
-                  <div
-                  className={`absolute inset-0 bg-gradient-to-br 
-                    ${index === activeIndex ? threat.activeColor : threat.color} 
-                    rounded-xl -z-10 transition-all duration-300`}> 
-                  </div>
-                  <RetroCardHeader className="pb-0">
-                    <div className="bg-muted/50 rounded-full w-12 h-12 flex items-center justify-center mb-4">
-                      <Image src={threat.icon} alt={threat.title} width={24} height={24} />
-                    </div>
-                    <RetroCardTitle className="text-xl font-semibold mb-2 normal-case">
-                      {threatsT(`items.${threat.key}.title`)}
-                    </RetroCardTitle>
-                    <RetroCardDescription className="text-muted-fg text-sm">
-                      {threatsT(`items.${threat.key}.description`)}
-                    </RetroCardDescription>
-                  </RetroCardHeader>
-                </RetroCard>
-              </motion.div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* How It Works Section */}
-      <section className="py-20 px-6 bg-muted/30">
-        <div className="max-w-7xl mx-auto">
-          <h2 className="text-3xl font-bold mb-2 text-center">{howItWorksT('sectionTitle')}</h2>
-          <p className="text-muted-fg text-center mb-12 max-w-3xl mx-auto">
-            {howItWorksT('sectionDescription')}
-          </p>
-          
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-10">
-            <RetroCard className="text-center border-0 bg-transparent">
-              <RetroCardHeader className="pb-0">
-                <div className="mx-auto w-16 h-16 rounded-full bg-accent/20 flex items-center justify-center mb-4">
-                  <span className="text-2xl font-bold text-accent">1</span>
-                </div>
-                <RetroCardTitle className="text-xl font-semibold mb-2 normal-case">{howItWorksT('steps.step1.title')}</RetroCardTitle>
-                <RetroCardDescription className="text-muted-fg">{howItWorksT('steps.step1.description')}</RetroCardDescription>
-              </RetroCardHeader>
-            </RetroCard>
-            <RetroCard className="text-center border-0 bg-transparent">
-              <RetroCardHeader className="pb-0">
-                <div className="mx-auto w-16 h-16 rounded-full bg-primary/20 flex items-center justify-center mb-4">
-                  <span className="text-2xl font-bold text-primary">2</span>
-                </div>
-                <RetroCardTitle className="text-xl font-semibold mb-2 normal-case">{howItWorksT('steps.step2.title')}</RetroCardTitle>
-                <RetroCardDescription className="text-muted-fg">{howItWorksT('steps.step2.description')}</RetroCardDescription>
-              </RetroCardHeader>
-            </RetroCard>
-            <RetroCard className="text-center border-0 bg-transparent">
-              <RetroCardHeader className="pb-0">
-                <div className="mx-auto w-16 h-16 rounded-full bg-success/20 flex items-center justify-center mb-4">
-                  <span className="text-2xl font-bold text-success">3</span>
-                </div>
-                <RetroCardTitle className="text-xl font-semibold mb-2 normal-case">{howItWorksT('steps.step3.title')}</RetroCardTitle>
-                <RetroCardDescription className="text-muted-fg">{howItWorksT('steps.step3.description')}</RetroCardDescription>
-              </RetroCardHeader>
-            </RetroCard>
-          </div>
-        </div>
-      </section>
-
-      {/* CTA Section */}
-      <section className="py-20 px-6">
-        <div className="max-w-3xl mx-auto text-center">
-          <h2 className="text-3xl font-bold mb-6">{ctaT('title')}</h2>
-          <p className="text-muted-fg mb-10">
-            {ctaT('description')}
-          </p>
-          <Button 
-            size="lg" 
-            variant="brutal" 
-            className="animate-pulse hover:animate-none"
-            onClick={() => setShowDialog(true)}
-          >
-            {ctaT('button')}
-          </Button>
-        </div>
-      </section>
-
-      {/* Challenge Dialog */}
-      <Dialog open={showDialog} onOpenChange={setShowDialog}>
-        <DialogContent className="sm:max-w-[600px]">
-          <DialogHeader>
-            <DialogTitle>{dialogT('title')}</DialogTitle>
-            <DialogDescription>
-              {dialogT('description')}
-            </DialogDescription>
-          </DialogHeader>
-          
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-4">
-            {cyberthreats.map((threat) => (
-              <div 
-                key={threat.title}
-                className="flex flex-col items-center cursor-pointer border-2 border-black p-4 hover:bg-muted/30 transition-colors rounded-sm shadow-[4px_4px_0_0_#000] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none"
-                onClick={() => {
-                  setShowDialog(false);
-                  router.push(`/${threat.title.toLowerCase()}`);
-                }}
-              >
-                <div className={`w-12 h-12 rounded-full flex items-center justify-center ${threat.color.split(' ')[0]}`}>
-                  <Image src={threat.icon} alt={threat.title} width={24} height={24} />
-                </div>
-                <h3 className="font-bold mt-2">{threatsT(`items.${threat.key}.title`)}</h3>
-                <p className="text-sm text-center text-muted-fg mt-1">{threatsT(`items.${threat.key}.description`)}</p>
+            <div className="relative">
+              <div className="inline-flex items-center gap-2 border-2 border-black bg-yellow-300 px-3 py-2 font-mono text-xs font-black uppercase tracking-[0.18em] text-black shadow-[3px_3px_0_0_#000]">
+                <Sparkles className="size-4" aria-hidden="true" />
+                {t("hero.eyebrow")}
               </div>
+              <h1 className="mt-7 max-w-4xl text-4xl font-black uppercase leading-[0.92] tracking-tight sm:text-6xl lg:text-7xl xl:text-8xl">
+                {t("hero.title")}
+              </h1>
+              <p className="mt-6 max-w-2xl text-base font-bold leading-relaxed text-blue-50 sm:text-xl">
+                {t("hero.description")}
+              </p>
+              <div className="mt-9 flex flex-col gap-3 sm:flex-row">
+                <a
+                  href="#missions"
+                  className="inline-flex items-center justify-center gap-2 border-3 border-black bg-black px-6 py-4 font-black uppercase text-white shadow-[5px_5px_0_0_#fff] transition hover:translate-x-1 hover:translate-y-1 hover:shadow-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+                >
+                  {t("hero.primaryAction")}
+                  <ArrowDown className="size-5" aria-hidden="true" />
+                </a>
+                <Link
+                  href={`/auth/signin?callbackUrl=${encodeURIComponent(localized(locale, "/"))}&locale=${locale}`}
+                  className="inline-flex items-center justify-center gap-2 border-3 border-black bg-white px-6 py-4 font-black uppercase text-black shadow-[5px_5px_0_0_#000] transition hover:translate-x-1 hover:translate-y-1 hover:shadow-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+                >
+                  <LogIn className="size-5" aria-hidden="true" />
+                  {t("hero.signIn")}
+                </Link>
+              </div>
+            </div>
+          </div>
+
+          <aside className="flex flex-col justify-between bg-yellow-300 p-6 sm:p-10 lg:p-12">
+            <div>
+              <div className="relative mx-auto grid aspect-square max-w-72 place-items-center rounded-full border-4 border-black bg-white shadow-[8px_8px_0_0_#000]">
+                <div className="absolute inset-5 rounded-full border-2 border-dashed border-black" />
+                <div className="absolute h-full w-1 bg-black" />
+                <div className="absolute h-1 w-full bg-black" />
+                <div className="relative grid size-24 rotate-45 place-items-center border-4 border-black bg-red-400 shadow-[5px_5px_0_0_#000]">
+                  <ScanSearch className="size-11 -rotate-45" strokeWidth={2.5} aria-hidden="true" />
+                </div>
+                <span className="absolute left-1/2 top-2 -translate-x-1/2 font-mono text-xs font-black">N</span>
+                <span className="absolute bottom-2 left-1/2 -translate-x-1/2 font-mono text-xs font-black">S</span>
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 font-mono text-xs font-black">E</span>
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 font-mono text-xs font-black">W</span>
+              </div>
+            </div>
+            <div className="mt-10 border-t-4 border-black pt-6">
+              <p className="font-mono text-xs font-black uppercase tracking-[0.18em]">{t("brief.eyebrow")}</p>
+              <h2 className="mt-2 text-2xl font-black uppercase leading-tight sm:text-3xl">{t("brief.title")}</h2>
+              <p className="mt-4 font-semibold leading-relaxed">{t("brief.description")}</p>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <section className="border-b-4 border-black bg-black text-white" aria-label={t("principles.label")}>
+        <div className="mx-auto grid max-w-7xl sm:grid-cols-3">
+          {["practice", "feedback", "progress"].map((principle, index) => (
+            <div key={principle} className="flex items-center gap-3 border-b-2 border-white/30 px-5 py-5 last:border-b-0 sm:border-b-0 sm:border-r-2 sm:last:border-r-0">
+              <span className="grid size-8 shrink-0 place-items-center border-2 border-white bg-blue-500 font-mono text-xs font-black">
+                {String(index + 1).padStart(2, "0")}
+              </span>
+              <span className="font-mono text-xs font-black uppercase tracking-[0.14em]">{t(`principles.${principle}`)}</span>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section id="missions" className="scroll-mt-24 px-4 py-14 sm:px-6 lg:py-20">
+        <div className="mx-auto max-w-7xl">
+          <div className="mb-9 flex flex-col justify-between gap-5 border-b-4 border-black pb-6 md:flex-row md:items-end">
+            <div>
+              <p className="font-mono text-xs font-black uppercase tracking-[0.2em] text-blue-600">{t("missions.eyebrow")}</p>
+              <h2 className="mt-2 text-4xl font-black uppercase leading-none sm:text-6xl">{t("missions.title")}</h2>
+            </div>
+            <p className="max-w-xl font-semibold leading-relaxed text-zinc-700">{t("missions.description")}</p>
+          </div>
+
+          <div className="grid gap-6 md:grid-cols-2">
+            {categories.map(({ slug, icon: Icon, color, number }) => (
+              <Link
+                key={slug}
+                href={localized(locale, `/${slug}`)}
+                className="group flex min-h-72 flex-col border-4 border-black bg-white shadow-[7px_7px_0_0_#000] transition hover:translate-x-1.5 hover:translate-y-1.5 hover:shadow-none"
+              >
+                <div className={`${color} flex items-center justify-between border-b-4 border-black px-5 py-4`}>
+                  <span className="font-mono text-sm font-black uppercase tracking-[0.16em]">{t("missions.file", { number })}</span>
+                  <Icon className="size-7" strokeWidth={2.5} aria-hidden="true" />
+                </div>
+                <div className="flex flex-1 flex-col p-6 sm:p-7">
+                  <h3 className="text-3xl font-black uppercase leading-none sm:text-4xl">{t(`missions.categories.${slug}.title`)}</h3>
+                  <p className="mt-4 max-w-xl font-semibold leading-relaxed text-zinc-700">{t(`missions.categories.${slug}.description`)}</p>
+                  <div className="mt-auto flex items-end justify-between gap-5 border-t-2 border-black pt-6">
+                    <span className="font-mono text-[11px] font-black uppercase tracking-[0.15em]">{t("missions.openFile")}</span>
+                    <span className={`${color} grid size-11 place-items-center border-2 border-black transition group-hover:bg-black group-hover:text-white`}>
+                      <ArrowRight className="size-5" aria-hidden="true" />
+                    </span>
+                  </div>
+                </div>
+              </Link>
             ))}
           </div>
-          
-          <DialogFooter className="flex items-center justify-between border-t border-border pt-4 mt-4">
-            <Button variant="brutal-normal" onClick={() => setShowDialog(false)}>
-              {dialogT('cancel')}
-            </Button>
-            <Button variant="brutal">
-              {dialogT('random')}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        </div>
+      </section>
+
+      <section className="border-y-4 border-black bg-blue-100 px-4 py-14 sm:px-6 lg:py-20">
+        <div className="mx-auto grid max-w-7xl gap-8 lg:grid-cols-[.72fr_1.28fr] lg:items-start">
+          <div className="border-4 border-black bg-yellow-300 p-6 shadow-[8px_8px_0_0_#000] sm:p-8">
+            <Target className="size-12" strokeWidth={2.5} aria-hidden="true" />
+            <p className="mt-7 font-mono text-xs font-black uppercase tracking-[0.2em]">{t("method.eyebrow")}</p>
+            <h2 className="mt-2 text-4xl font-black uppercase leading-none sm:text-5xl">{t("method.title")}</h2>
+            <p className="mt-5 font-semibold leading-relaxed">{t("method.description")}</p>
+          </div>
+
+          <ol className="grid gap-5">
+            {["choose", "respond", "learn"].map((step, index) => (
+              <li key={step} className="grid gap-5 border-4 border-black bg-white p-5 shadow-[6px_6px_0_0_#000] sm:grid-cols-[72px_1fr] sm:items-center sm:p-6">
+                <span className="grid size-16 place-items-center border-3 border-black bg-blue-500 text-2xl font-black text-white">{index + 1}</span>
+                <div>
+                  <h3 className="text-2xl font-black uppercase">{t(`method.steps.${step}.title`)}</h3>
+                  <p className="mt-2 font-semibold leading-relaxed text-zinc-700">{t(`method.steps.${step}.description`)}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      <section className="px-4 py-14 sm:px-6 lg:py-20">
+        <div className="mx-auto max-w-7xl border-4 border-black bg-red-400 p-6 shadow-[10px_10px_0_0_#000] sm:p-10 lg:p-12">
+          <div className="grid gap-8 lg:grid-cols-[1fr_auto] lg:items-end">
+            <div>
+              <div className="inline-flex items-center gap-2 border-2 border-black bg-white px-3 py-2 font-mono text-xs font-black uppercase tracking-[0.16em] shadow-[3px_3px_0_0_#000]">
+                <Check className="size-4" strokeWidth={3} aria-hidden="true" />
+                {t("cta.eyebrow")}
+              </div>
+              <h2 className="mt-6 max-w-4xl text-4xl font-black uppercase leading-[0.95] sm:text-6xl">{t("cta.title")}</h2>
+              <p className="mt-5 max-w-2xl text-lg font-bold leading-relaxed">{t("cta.description")}</p>
+            </div>
+            <a href="#missions" className="inline-flex items-center justify-center gap-2 border-3 border-black bg-black px-7 py-4 font-black uppercase text-white shadow-[5px_5px_0_0_#fff] transition hover:translate-x-1 hover:translate-y-1 hover:shadow-none">
+              {t("cta.action")}
+              <ArrowRight className="size-5" aria-hidden="true" />
+            </a>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

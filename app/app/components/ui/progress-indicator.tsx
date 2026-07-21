@@ -2,7 +2,6 @@
 
 import React from 'react';
 import { cn } from '@lib/utils';
-import { useNetworkStatus, useOfflineSync } from '@lib/services/offline-sync';
 
 interface ProgressCircleProps {
   progress: number;
@@ -149,68 +148,6 @@ export function StatusIndicator({
           {config.text}
         </span>
       )}
-    </div>
-  );
-}
-
-interface ProgressIndicatorProps {
-  progress?: number;
-  className?: string;
-}
-
-export function ProgressIndicator({ 
-  progress = 0,
-  className 
-}: ProgressIndicatorProps) {
-  const { isOnline } = useNetworkStatus();
-  const { syncInProgress, pendingItems } = useOfflineSync();
-
-  // Determine status
-  let status: 'online' | 'offline' | 'syncing' | 'conflict' = 'online';
-  if (!isOnline) {
-    status = 'offline';
-  } else if (syncInProgress) {
-    status = 'syncing';
-  } else if (pendingItems > 0) {
-    status = 'conflict';
-  }
-
-  return (
-    <div className={cn(
-      'flex items-center gap-3 p-3 bg-white border-4 border-black rounded-sm shadow-[4px_4px_0_0_#000]',
-      className
-    )}>
-      <ProgressCircle progress={progress} size="md" />
-      <div className="flex-1">
-        <div className="flex items-center justify-between">
-          <span className="font-bold text-sm uppercase tracking-wider">
-            Progress
-          </span>
-          <StatusIndicator status={status} showText />
-        </div>
-        {pendingItems > 0 && (
-          <div className="text-xs text-gray-600 mt-1">
-            {pendingItems} pending sync{pendingItems !== 1 ? 's' : ''}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-interface OfflineIndicatorProps {
-  className?: string;
-}
-
-export function OfflineIndicator({ className }: OfflineIndicatorProps) {
-  return (
-    <div className={cn(
-      'inline-flex items-center gap-2 px-3 py-1 bg-red-500 text-white font-bold text-xs uppercase tracking-wider',
-      'border-2 border-red-700 rounded-sm shadow-[2px_2px_0_0_#000]',
-      className
-    )}>
-      <span className="animate-pulse">●</span>
-      Offline
     </div>
   );
 }

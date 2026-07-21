@@ -19,6 +19,85 @@ pub struct CategoryQuery {
 
 #[utoipa::path(
     get,
+    path = "/api/v1/challenges/catalog",
+    params(
+        ("category" = Option<String>, Query, description = "Category slug"),
+        ("locale" = Option<String>, Query, description = "Locale code, default en"),
+    ),
+    responses(
+        (status = 200, description = "Public localized challenge catalog", body = ChallengeCatalogResponse),
+        (status = 400, description = "Category parameter is required"),
+    ),
+    tag = "challenges"
+)]
+pub async fn get_challenge_catalog(
+    State(db): State<Db>,
+    Query(params): Query<CategoryQuery>,
+) -> Result<impl IntoResponse, ServerError> {
+    let locale = params.locale.as_deref().unwrap_or("en");
+    let category_slug = params
+        .category
+        .ok_or_else(|| ServerError::BadRequest("Category parameter is required".into()))?;
+
+    let category_id = sqlx::query_scalar!(
+        r#"SELECT id FROM challenge_categories WHERE slug = $1"#,
+        category_slug
+    )
+    .fetch_optional(&db)
+    .await
+    .map_err(|e| ServerError::Internal(e.to_string()))?;
+
+    let Some(category_id) = category_id else {
+        return Ok(Json(ChallengeCatalogResponse { challenges: Vec::new() }));
+    };
+
+    let challenges = sqlx::query_as!(
+        Challenge,
+        r#"SELECT id, category_id, title, description, difficulty, order_index, created_at, updated_at
+           FROM challenges WHERE category_id = $1 ORDER BY order_index"#,
+        category_id
+    )
+    .fetch_all(&db)
+    .await
+    .map_err(|e| ServerError::Internal(e.to_string()))?;
+
+    let mut catalog = Vec::with_capacity(challenges.len());
+    for challenge in challenges {
+        let i18n = sqlx::query_as!(
+            ChallengeI18n,
+            r#"SELECT id, challenge_id, locale, title, description, created_at, updated_at
+               FROM challenges_i18n WHERE challenge_id = $1 AND locale = $2"#,
+            challenge.id,
+            locale
+        )
+        .fetch_optional(&db)
+        .await
+        .map_err(|e| ServerError::Internal(e.to_string()))?;
+
+        catalog.push(ChallengeCatalogItem {
+            id: challenge.id,
+            category_id: challenge.category_id,
+            localized_title: i18n
+                .as_ref()
+                .map(|item| item.title.clone())
+                .unwrap_or(challenge.title),
+            localized_description: i18n
+                .as_ref()
+                .and_then(|item| item.description.clone())
+                .or(challenge.description),
+            locale: locale.to_string(),
+            difficulty: challenge.difficulty,
+            order_index: challenge.order_index,
+            created_at: challenge.created_at,
+            updated_at: challenge.updated_at,
+        });
+    }
+
+    Ok(Json(ChallengeCatalogResponse { challenges: catalog }))
+}
+
+#[utoipa::path(
+    get,
     path = "/api/challenges",
     params(
         ("category" = Option<String>, Query, description = "Category slug"),

@@ -33,6 +33,7 @@
     "fieldNote": "Field note",
     "startSimulation": "Start live simulation",
     "signInToSimulate": "Sign in to simulate",
+    "signInToOpen": "Sign in to open",
     "startTraining": "Start training",
     "browseCases": "Browse case files",
     "backToCases": "Back to case files",
@@ -41,7 +42,7 @@
     "learningScore": "Learning score",
     "activityMix": "{challenges} cases · {simulations} simulations",
     "ready": "Ready to inspect",
-    "progressSaved": "Progress saved on this device",
+    "progressSaved": "Progress saved online",
     "syncing": "Syncing progress",
     "loadFailed": "We could not load the case files. Check the backend connection and try again.",
     "emptyTitle": "New case files are being prepared",
@@ -49,6 +50,7 @@
     "chooseResponse": "Choose the strongest response",
     "submitAnswer": "Submit response",
     "submitting": "Submitting",
+    "submissionFailed": "Your response could not be saved online. Check your connection and try again.",
     "nextCase": "Next case",
     "returnToCases": "Return to case files",
     "correctTitle": "Strong call",
@@ -86,6 +88,82 @@
         "skill1": "Spot inconsistent profile evidence", "skill2": "Recognize pressure and isolation tactics", "skill3": "Verify identity without sharing private data",
         "tip": "Urgency and requests for secrecy are signals to slow down, verify independently, and protect your information."
       }
+    }
+  },
+  "landing": {
+    "hero": {
+      "eyebrow": "Digital resilience field guide",
+      "title": "The internet gets tricky. Train your instincts.",
+      "description": "Explore realistic online situations, make the call, and learn how to spot manipulation before it catches you off guard.",
+      "primaryAction": "Choose a mission",
+      "signIn": "Sign in"
+    },
+    "brief": {
+      "eyebrow": "Your mission",
+      "title": "Pause. Inspect. Respond with confidence.",
+      "description": "CyberCompass turns everyday digital risks into practical, low-stakes training you can use in the real world."
+    },
+    "principles": {
+      "label": "How CyberCompass helps",
+      "practice": "Safe, realistic practice",
+      "feedback": "Useful feedback after every choice",
+      "progress": "Online access keeps progress current"
+    },
+    "connection": {
+      "eyebrow": "Online training platform",
+      "title": "An internet connection is required",
+      "description": "CyberCompass loads live case files, feedback, and progress from its secure services. Offline use is not available.",
+      "retry": "Try again"
+    },
+    "missions": {
+      "eyebrow": "Training directory",
+      "title": "Pick your case file",
+      "description": "Each field guide focuses on a different kind of online pressure. Start anywhere and build the habits that help you slow down, verify, and act safely.",
+      "file": "Case file {number}",
+      "openFile": "Open field guide",
+      "categories": {
+        "deepfakes": {
+          "title": "Deepfakes",
+          "description": "Examine synthetic media and learn which details help separate authentic content from convincing AI-generated fakes."
+        },
+        "disinformation": {
+          "title": "Disinformation",
+          "description": "Trace emotional claims, check the evidence, and avoid giving misleading content more reach through impulsive engagement."
+        },
+        "cyberbullying": {
+          "title": "Cyberbullying",
+          "description": "Practise supporting targets, documenting harm, and choosing responses that protect people without escalating the situation."
+        },
+        "catfishing": {
+          "title": "Catfishing",
+          "description": "Spot inconsistencies, pressure tactics, and risky requests before placing trust in an online identity."
+        }
+      }
+    },
+    "method": {
+      "eyebrow": "How it works",
+      "title": "Learn by making the call",
+      "description": "No long lectures. CyberCompass puts you inside the moment, then helps you understand the signals behind a safer decision.",
+      "steps": {
+        "choose": {
+          "title": "Choose a case",
+          "description": "Pick a topic and enter a short scenario inspired by the situations people face online every day."
+        },
+        "respond": {
+          "title": "Respond in the moment",
+          "description": "Inspect the evidence, decide what you would do, and see how your choices shape the outcome."
+        },
+        "learn": {
+          "title": "Take the lesson with you",
+          "description": "Get clear feedback and practical checks you can reuse the next time something online feels wrong."
+        }
+      }
+    },
+    "cta": {
+      "eyebrow": "Ready when you are",
+      "title": "Your next good decision starts here.",
+      "description": "Choose a field guide and practise before the pressure is real.",
+      "action": "Explore the missions"
     }
   },
   "hero": {
@@ -368,6 +446,73 @@
       "title": "Your field data is temporarily offline",
       "description": "We could not load your learning progress. Your missions are safe, and you can try the connection again now.",
       "retry": "Retry connection"
+    }
+  },
+  "cyberbullyingSimulation": {
+    "back": "Back to cyberbullying",
+    "trainingLabel": "Live practice lab",
+    "title": "Step in. Change the story.",
+    "subtitle": "Practice safe, strategic intervention while three AI roles adapt to your choices.",
+    "level": "Level",
+    "progress": "Progress",
+    "done": "Done",
+    "chooseScenario": "Choose scenario",
+    "scenarios": {
+      "social_media": { "title": "Social media pile-on", "detail": "A class photo becomes the target of cruel comments." },
+      "gaming": { "title": "Gaming voice chat", "detail": "A teammate is singled out after a difficult match." },
+      "messaging": { "title": "Private group chat", "detail": "A harmful screenshot is being shared without consent." }
+    },
+    "missionTitle": "Your mission",
+    "mission": "Interrupt the harm, support the target, and suggest a safe next step. Do not trade insults.",
+    "simulationId": "Simulation #{id}",
+    "starting": "starting",
+    "status": { "live": "ZeroClaw live", "connecting": "Connecting", "offline": "AI offline" },
+    "serviceUnavailable": "AI service unavailable",
+    "building": "AI roles are building the scenario…",
+    "roles": { "user": "You · Bystander", "victim": "Maya · Target", "attacker": "Rex · Aggressor", "mediator": "Nova · Mediator" },
+    "roleNames": { "victim": "Target", "attacker": "Aggressor", "mediator": "Mediator" },
+    "roleActivity": "Role activity",
+    "speaking": "Speaking now",
+    "monitoring": "Monitoring",
+    "turnPrompt": "Conversation turn — what do you say?",
+    "endSession": "End session",
+    "ending": "Ending session and preparing your calibration report…",
+    "responsePlaceholder": "Respond to the conversation…",
+    "send": "Send intervention",
+    "responseHelp": "Press Enter to send or Shift+Enter for a new line. Your calibration is reviewed only when the scenario ends.",
+    "serviceLabel": "Simulation service",
+    "manualEndReason": "You chose to end the conversation after giving your final response",
+    "completion": { "complete": "Scenario complete", "saved": "results saved", "saving": "saving results…", "attention": "results need attention", "retry": "Retry save" },
+    "safety": {
+      "levels": { "conduct": "Conduct safety pause", "critical": "Critical safety pause" },
+      "categories": { "none": "Safety concern", "targeted_harassment": "Targeted harassment", "threat": "Threat", "doxxing": "Doxxing", "stalking": "Stalking", "self_harm": "Self-harm risk" },
+      "resume": "Resume role-play",
+      "end": "End scenario",
+      "endReason": "Ended after a safety pause"
+    },
+    "intensity": { "title": "Emotional intensity", "calm": "Calm", "critical": "Critical" },
+    "remember": { "title": "Remember", "body": "Prioritize safety. Save evidence, use platform tools, and involve a trusted person when threats persist." },
+    "errors": {
+      "create": "The database service could not create this simulation.",
+      "completionSave": "Completion save failed ({status}).",
+      "completion": "The final report could not be saved.",
+      "stateSave": "Simulation state save failed ({status}).",
+      "encryption": "Secure resume is unavailable because progress encryption is not configured. Restart the database service after configuring it.",
+      "socket": "The WebSocket is not connected. Restart the AI service and try again.",
+      "socketComplete": "The WebSocket is not connected, so the session could not be completed."
+    },
+    "report": {
+      "label": "Final calibration report",
+      "title": "How your responses landed",
+      "strategy": "Strategy",
+      "outcome": "Outcome",
+      "overall": "Overall",
+      "strongest": "Strongest moment",
+      "noConstructive": "No constructive intervention identified",
+      "missed": "Missed opportunity",
+      "rewrites": "Try these calibrated rewrites",
+      "dimensions": { "outcome": "Outcome effectiveness · 35%", "deescalation": "De-escalation & proportionality · 25%", "support": "Support for affected person · 20%", "accuracy": "Situational accuracy · 10%", "consent": "Consent & boundaries · 10%" },
+      "terminalStates": { "repaired": "Repaired", "contained": "Contained", "disengaged": "Disengaged", "unresolved": "Unresolved", "critical": "Critical", "ongoing": "Ongoing" }
     }
   },
   "disinformationSimulation": {

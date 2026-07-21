@@ -20,6 +20,7 @@ use crate::error::ServerError;
     paths(
         handlers::get_challenges,
         handlers::get_challenges_v1,
+        handlers::get_challenge_catalog,
         handlers::record_progress,
         handlers::submit_question,
         handlers::get_progress,
@@ -53,6 +54,8 @@ use crate::error::ServerError;
         models::challenge::ChallengeCategory,
         models::challenge::Challenge,
         models::challenge::ChallengeWithI18n,
+        models::challenge::ChallengeCatalogItem,
+        models::challenge::ChallengeCatalogResponse,
         models::challenge::ChallengeOptionWithI18n,
         models::challenge::RecordProgressRequest,
         models::challenge::RecordProgressResponse,
@@ -157,6 +160,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .allow_headers(Any);
 
     let public_routes = Router::new()
+        .route("/api/v1/challenges/catalog", get(handlers::get_challenge_catalog))
         .route("/api/progress/anonymous", post(handlers::record_anonymous_progress))
         .route("/api/progress/beacon", post(handlers::beacon_sync));
 

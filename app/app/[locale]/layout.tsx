@@ -7,6 +7,7 @@ import { locales } from '../../i18n';
 // Import your components and styles
 import '../globals.css';
 import { Providers } from '../providers/providers';
+import ConnectionRequired from '../components/ConnectionRequired';
 
 export function generateStaticParams() {
     return locales.map((locale) => ({ locale }));
@@ -43,9 +44,8 @@ export default async function LocaleLayout({
 
     return (
         <NextIntlClientProvider locale={targetLocale} messages={messages}>
-            <Providers>{children}</Providers>
+            <Providers><ConnectionRequired>{children}</ConnectionRequired></Providers>
         </NextIntlClientProvider>
     );
 }
-
 

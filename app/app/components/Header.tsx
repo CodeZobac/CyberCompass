@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { HeaderMenu } from "./HeaderMenu";
 import LanguageSwitcher from "./LanguageSwitcher";
-import { CompactSyncStatus } from "./GlobalSyncStatus";
 
 const localized = (locale: string, path: string) => locale === "en" ? path : `/${locale}${path === "/" ? "" : path}`;
 
@@ -36,7 +35,6 @@ const Header = () => {
         </nav>
 
         <div className="flex min-w-0 items-center gap-2">
-          <CompactSyncStatus />
           <LanguageSwitcher />
           <HeaderMenu />
         </div>

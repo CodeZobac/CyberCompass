@@ -170,6 +170,7 @@ interface ProxyOptions {
   body?: unknown;
   searchParams?: Record<string, string>;
   headers?: Record<string, string>;
+  requireAuth?: boolean;
 }
 
 export async function proxyToBackend({
@@ -207,8 +208,10 @@ export async function proxyJson(
   opts: ProxyOptions,
   transform?: (data: unknown) => unknown,
 ): Promise<NextResponse> {
-  const token = await getBackendToken();
-  if (!token) return unauthorized();
+  if (opts.requireAuth !== false) {
+    const token = await getBackendToken();
+    if (!token) return unauthorized();
+  }
 
   try {
     const response = await proxyToBackend(opts);

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { useTranslations } from 'next-intl';
 import {
@@ -13,6 +13,7 @@ import {
   Fish,
   MessageSquareMore,
   Newspaper,
+  LogIn,
   ScanSearch,
   ShieldCheck,
   Sparkles,
@@ -22,8 +23,7 @@ import { RenderChallenge } from '@/components/RenderChallenge';
 import { useProgressPersistence, useProgressBroadcast } from '@lib/hooks/useProgressPersistence';
 import { useRealtimeProgress, useRealtimeBroadcast } from '@lib/hooks/useRealtimeProgress';
 import { useAutoMigration } from '@lib/hooks/useProgressMigration';
-import { OfflineIndicator, SyncSpinner } from './ui/progress-indicator';
-import { useNetworkStatus } from '@lib/services/offline-sync';
+import { SyncSpinner } from './ui/progress-indicator';
 
 type CategorySlug = 'deepfakes' | 'disinformation' | 'cyberbullying' | 'catfishing';
 
@@ -48,6 +48,7 @@ export default function ListChallenges({ challenges: initialChallenges = [], use
   const [isLoading, setIsLoading] = useState(initialChallenges.length === 0);
   const [loadFailed, setLoadFailed] = useState(false);
   const params = useParams();
+  const router = useRouter();
   const locale = (params?.locale as string) || 'en';
   const { data: session } = useSession();
   const t = useTranslations('challengeHub');
@@ -60,7 +61,6 @@ export default function ListChallenges({ challenges: initialChallenges = [], use
   useRealtimeBroadcast();
   useProgressBroadcast();
   const { triggerAutoMigration, isMigrating } = useAutoMigration();
-  const { isOnline } = useNetworkStatus();
 
   useEffect(() => {
     if (session?.user?.id && !isAuthenticated) triggerAutoMigration(session.user.id);
@@ -95,6 +95,14 @@ export default function ListChallenges({ challenges: initialChallenges = [], use
     : null;
 
   const scrollToChallenges = () => document.getElementById('case-files')?.scrollIntoView({ behavior: 'smooth' });
+  const openChallenge = (challenge: Challenge) => {
+    if (session?.user?.id) {
+      setSelectedChallenge(challenge);
+      return;
+    }
+    const callbackUrl = `${localePrefix}/${categorySlug}`;
+    router.push(`/auth/signin?callbackUrl=${encodeURIComponent(callbackUrl)}&locale=${locale}`);
+  };
 
   if (selectedChallenge) {
     return (
@@ -145,7 +153,7 @@ export default function ListChallenges({ challenges: initialChallenges = [], use
             <div className="mt-8 border-3 border-black bg-[#f7f5ef] p-4">
               <div className="flex items-end justify-between"><span className="font-mono text-xs font-black uppercase tracking-wider">{t('fieldProgress')}</span><strong className="text-2xl">{completedCount}/{challenges.length}</strong></div>
               <div className="mt-3 h-4 border-2 border-black bg-white"><div className={`${design.accent} h-full border-r-2 border-black transition-all`} style={{ width: `${Math.min(categoryProgress, 100)}%` }} /></div>
-              <div className="mt-3 flex items-center gap-2 text-xs font-bold uppercase">{isMigrating && <SyncSpinner />}{!isOnline && <OfflineIndicator />}{isMigrating ? t('syncing') : t('progressSaved')}</div>
+              <div className="mt-3 flex items-center gap-2 text-xs font-bold uppercase">{isMigrating && <SyncSpinner />}{isMigrating ? t('syncing') : t('progressSaved')}</div>
             </div>
           </aside>
         </div>
@@ -168,9 +176,9 @@ export default function ListChallenges({ challenges: initialChallenges = [], use
                 const complete = isChallengeCompleted(challenge.id);
                 const difficulty = challenge.difficulty === 1 ? 'easy' : challenge.difficulty === 2 ? 'medium' : 'hard';
                 const description = challenge.i18n?.[locale]?.description || challenge.description;
-                return <button key={challenge.id} onClick={() => setSelectedChallenge(challenge)} className="group flex min-h-72 flex-col border-3 border-black bg-white text-left shadow-[7px_7px_0_0_#000] transition hover:translate-x-1.5 hover:translate-y-1.5 hover:shadow-none">
+                return <button key={challenge.id} onClick={() => openChallenge(challenge)} className="group flex min-h-72 flex-col border-3 border-black bg-white text-left shadow-[7px_7px_0_0_#000] transition hover:translate-x-1.5 hover:translate-y-1.5 hover:shadow-none">
                   <div className={`${design.soft} flex items-center justify-between border-b-3 border-black px-5 py-3`}><span className="font-mono text-sm font-black">CASE {String(index + 1).padStart(2, '0')}</span><span className="border-2 border-black bg-white px-2 py-1 text-xs font-black uppercase">{t(`difficulty.${difficulty}`)}</span></div>
-                  <div className="flex flex-1 flex-col p-5"><h3 className="text-2xl font-black uppercase leading-tight">{challenge.i18n?.[locale]?.title || challenge.title}</h3>{description && <p className="mt-4 line-clamp-3 font-semibold leading-relaxed text-zinc-700">{description}</p>}<div className="mt-auto flex items-center justify-between border-t-2 border-black pt-5"><span className={`text-xs font-black uppercase ${complete ? 'text-emerald-700' : ''}`}>{complete ? t('completed') : t('ready')}</span><span className={`${design.accent} grid size-10 place-items-center border-2 border-black transition group-hover:bg-black group-hover:text-white`}><ArrowRight className="size-5" /></span></div></div>
+                  <div className="flex flex-1 flex-col p-5"><h3 className="text-2xl font-black uppercase leading-tight">{challenge.i18n?.[locale]?.title || challenge.title}</h3>{description && <p className="mt-4 line-clamp-3 font-semibold leading-relaxed text-zinc-700">{description}</p>}<div className="mt-auto flex items-center justify-between border-t-2 border-black pt-5"><span className={`inline-flex items-center gap-2 text-xs font-black uppercase ${complete ? 'text-emerald-700' : ''}`}>{!session?.user?.id && <LogIn className="size-4" />}{session?.user?.id ? (complete ? t('completed') : t('ready')) : t('signInToOpen')}</span><span className={`${design.accent} grid size-10 place-items-center border-2 border-black transition group-hover:bg-black group-hover:text-white`}><ArrowRight className="size-5" /></span></div></div>
                 </button>;
               })}
             </div>

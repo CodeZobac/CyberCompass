@@ -12,7 +12,7 @@
 - Preserve Next.js App Router paths under `app/app/[locale]/`.
 - Keep user-facing strings in both `app/messages/en.json` and `app/messages/pt.json`.
 - Follow the neo-brutalist UI: heavy black borders, offset shadows, uppercase labels, accessible high contrast.
-- Keep offline progress behavior compatible with `app/lib/services/offline-sync.ts` and storage hooks.
+- CyberCompass is online-only. Localized application routes must remain behind the connection-required gate, progress writes must fail visibly when the server is unavailable, and mutations must not be queued for later offline synchronization.
 
 ## Database service
 - Add schema changes as forward-only numbered files in `backend/database-service/migrations/`.

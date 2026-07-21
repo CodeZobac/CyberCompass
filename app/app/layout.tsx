@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
 import { Providers } from "./providers/providers";
-import { GlobalSyncStatus } from "./components/GlobalSyncStatus";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -30,7 +29,6 @@ export default function RootLayout({
       >
         <Providers >
           {children}
-          <GlobalSyncStatus />
         </Providers>
       </body>
     </html>

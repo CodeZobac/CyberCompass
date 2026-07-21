@@ -37,6 +37,7 @@ export const RenderChallenge: React.FC<ChallengeListProps> = ({ challenges, user
   useRealtimeBroadcast();
   useProgressBroadcast();
   const { triggerAutoMigration } = useAutoMigration();
+  const [submissionFailed, setSubmissionFailed] = React.useState(false);
 
   React.useEffect(() => {
     if (session?.user?.id && !isAuthenticated) triggerAutoMigration(session.user.id);
@@ -49,12 +50,13 @@ export const RenderChallenge: React.FC<ChallengeListProps> = ({ challenges, user
 
   const handleSubmit = async () => {
     if (!selectedOption || !currentChallenge) return;
+    setSubmissionFailed(false);
     try {
       await submitProgress.mutateAsync({ challengeId: currentChallenge.id, optionId: selectedOption, isCompleted: true });
       await originalHandleSubmit();
     } catch (error) {
-      console.error('Progress persistence failed, using challenge submission fallback:', error);
-      await originalHandleSubmit();
+      console.error('Online progress submission failed:', error);
+      setSubmissionFailed(true);
     }
   };
 
@@ -89,6 +91,8 @@ export const RenderChallenge: React.FC<ChallengeListProps> = ({ challenges, user
             </fieldset>
 
             {isAnswered && <div className={`mt-7 border-3 border-black p-5 ${isCorrect ? 'bg-emerald-200' : 'bg-red-200'}`}><div className="flex items-center gap-3"><span className="grid size-9 place-items-center border-2 border-black bg-white">{isCorrect ? <Check /> : <X />}</span><p className="text-xl font-black uppercase">{isCorrect ? t('correctTitle') : t('incorrectTitle')}</p></div><p className="mt-3 font-semibold">{isCorrect ? t('correctDescription') : t('incorrectDescription')}</p></div>}
+
+            {submissionFailed && <p role="alert" className="mt-7 border-3 border-black bg-red-200 p-4 font-bold">{t('submissionFailed')}</p>}
 
             <div className="mt-8 flex justify-end">
               {!isAnswered ? <button onClick={handleSubmit} disabled={!selectedOption || loading} className={`inline-flex items-center gap-2 border-3 border-black px-6 py-4 font-black uppercase shadow-[5px_5px_0_0_#000] transition hover:translate-x-1 hover:translate-y-1 hover:shadow-none disabled:cursor-not-allowed disabled:bg-zinc-300 disabled:text-zinc-500 ${selectedOption ? accent : 'bg-zinc-300'}`}>{loading ? t('submitting') : t('submitAnswer')} <ArrowRight className="size-5" /></button> : <button onClick={handleNext} className="inline-flex items-center gap-2 border-3 border-black bg-black px-6 py-4 font-black uppercase text-white shadow-[5px_5px_0_0_#999] transition hover:translate-x-1 hover:translate-y-1 hover:shadow-none">{isLastChallenge ? t('returnToCases') : t('nextCase')} <ArrowRight className="size-5" /></button>}

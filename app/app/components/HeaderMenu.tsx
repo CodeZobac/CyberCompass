@@ -3,10 +3,10 @@
 import { Avatar } from "./ui/avatar";
 import { Menu } from "./ui/menu";
 import { ChevronDown, CircleHelp, LogIn, LogOut, Map, Send, ShieldCheck, UserRound } from "lucide-react";
-import { signIn, signOut, useSession } from "next-auth/react";
+import { signOut, useSession } from "next-auth/react";
 import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
 const localized = (locale: string, path: string) => locale === "en" ? path : `/${locale}${path === "/" ? "" : path}`;
 
@@ -24,6 +24,7 @@ function ItemIcon({ icon: Icon, color }: { icon: typeof UserRound; color: keyof 
 export function HeaderMenu() {
   const { data: session } = useSession();
   const router = useRouter();
+  const pathname = usePathname();
   const locale = useLocale();
   const t = useTranslations("header.account");
   const [adminStatus, setAdminStatus] = useState({ isAdmin: false, isRootAdmin: false });
@@ -35,6 +36,11 @@ export function HeaderMenu() {
   }, [session?.user?.id]);
 
   const navigate = (path: string) => router.push(localized(locale, path));
+  const openSignIn = () => {
+    const callbackUrl = pathname || localized(locale, "/");
+    const query = new URLSearchParams({ callbackUrl, locale });
+    router.push(`/auth/signin?${query.toString()}`);
+  };
   const trigger = (
     <Menu.Trigger aria-label={t("openMenu")} className="group flex items-center gap-1 border-2 border-black bg-white p-1 pr-2 shadow-[3px_3px_0_0_#000] transition-transform hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-none">
       <Avatar alt={session?.user?.name || t("guest")} size="large" src={session?.user?.image || "/icon.jpg"} />
@@ -45,7 +51,7 @@ export function HeaderMenu() {
   if (!session) {
     return <Menu>{trigger}<Menu.Content placement="bottom end" className="min-w-72 rounded-none border-4 border-black bg-[#fffdf5] p-0 shadow-[7px_7px_0_0_#000] [clip-path:none]">
       <Menu.Header className="m-0 border-b-4 border-black bg-yellow-200 p-4"><span className="block font-black uppercase">{t("guest")}</span><span className="mt-1 block font-mono text-[10px] font-bold uppercase text-gray-700">{t("signedOut")}</span></Menu.Header>
-      <Menu.Section className="p-2"><Menu.Item onAction={() => signIn("google")} className="gap-3 rounded-none border-2 border-transparent px-2 py-2 font-black uppercase focus:border-black focus:bg-blue-200"><ItemIcon icon={LogIn} color="blue"/><Menu.Label>{t("signIn")}</Menu.Label></Menu.Item></Menu.Section>
+      <Menu.Section className="p-2"><Menu.Item onAction={openSignIn} className="gap-3 rounded-none border-2 border-transparent px-2 py-2 font-black uppercase focus:border-black focus:bg-blue-200"><ItemIcon icon={LogIn} color="blue"/><Menu.Label>{t("signIn")}</Menu.Label></Menu.Item></Menu.Section>
     </Menu.Content></Menu>;
   }
 

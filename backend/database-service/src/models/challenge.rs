@@ -68,6 +68,24 @@ pub struct ChallengeWithI18n {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct ChallengeCatalogItem {
+    pub id: Uuid,
+    pub category_id: Uuid,
+    pub localized_title: String,
+    pub localized_description: Option<String>,
+    pub locale: String,
+    pub difficulty: i32,
+    pub order_index: i32,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct ChallengeCatalogResponse {
+    pub challenges: Vec<ChallengeCatalogItem>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct ChallengeOptionWithI18n {
     #[serde(flatten)]
     pub option: ChallengeOption,
