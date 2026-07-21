@@ -1,58 +1,61 @@
-# Pull Request: Viral Disinformation Simulation and Learning Experience Refresh
+# Pull Request: Viral Disinformation Simulation and Localized Online Training
+
+## Branch
+
+`US-5/Viral-Disinformation-Social-Media-Simulation`
 
 ## Summary
 
-This branch adds a persistent, AI-generated social-media simulation for practising safe responses to disinformation. It also repairs simulation completion persistence, combines quiz and simulation results into meaningful learning statistics, and refreshes the shared navigation, category training routes, dashboard, profile, and footer.
+This branch delivers the persistent viral-disinformation simulation, repairs simulation lifecycle and analytics, refreshes the shared learning experience, and makes CyberCompass explicitly online-only. It also completes English/European Portuguese localization for the cyberbullying simulation and secures resumable cyberbullying state with required encryption configuration.
 
-The disinformation simulation presents fictional health, civic, and conspiracy-themed feeds with streamed comments. Learners can scroll past, report, like, or share each post, receive immediate algorithm-impact feedback, and finish with an authoritative database-backed analysis. Correct response streaks replace time-pressure scoring; reaction time remains an educational insight only.
+Learners can complete fictional disinformation feeds of 3, 5, or 8 posts, receive streamed AI comments and algorithm-impact feedback, and finish with an authoritative database-backed analysis. Quiz cases and simulations now contribute to unified profile statistics and milestones.
 
-## Architecture and Protocol
+## Architecture and Public Interfaces
 
-- The Next.js application keeps browser HTTP traffic behind route handlers and streams simulation events through the existing AI-service WebSocket.
-- The AI service generates and validates fictional posts/comments through pluggable Ollama or Gemini providers, with deterministic localized fallbacks.
-- The database service owns simulation creation, ordered interaction persistence, scoring, finalization, milestones, and profile analytics.
-- WebSocket client events add `disinformation_start`, `scroll_past`, `report`, `like`, and `share`.
-- WebSocket server events add `feed_post`, `comment_delta`, `post_ready`, `impact_update`, and `disinformation_complete`.
-- AI tracing follows `interaction.session -> orchestration.flow -> operation.unit/model.inference` and groups work by the simulation session ID.
+- Browser HTTP traffic remains behind Next.js route handlers; database mutations stay in the database service and real-time simulation events stay in the AI WebSocket service.
+- Disinformation WebSocket client events: `disinformation_start`, `scroll_past`, `report`, `like`, and `share`.
+- Disinformation server events: `feed_post`, `comment_delta`, `post_ready`, `impact_update`, and `disinformation_complete`.
+- Cyberbullying `simulation_start` and `simulation_restore` payloads carry `locale`; active-session responses include the stored simulation locale.
+- The AI service retains locale as non-transcript session metadata and applies it to participant dialogue, safety guidance, orchestration reasons, errors, and calibration reports.
+- Missing or invalid progress encryption returns HTTP 503 for resumable-state operations instead of an opaque HTTP 500.
+- Public signed-out challenge discovery uses the localized `/api/v1/challenges/catalog` endpoint without exposing answer options; authenticated users retain the full protected challenge endpoint.
+- AI observability preserves `interaction.session -> orchestration.flow -> operation.unit/model.inference`, grouped by simulation session ID with content sanitization and provider usage capture.
 
-## Simulation and Scoring
+## Simulations and Scoring
 
-- Learners select exactly 3, 5, or 8 posts.
-- Appropriate choices build a correct-item streak and earn a capped streak bonus; inappropriate choices reset it.
-- Harmful amplification is tracked independently from score.
-- Reaction time is persisted for analysis but never affects the score.
-- Final interaction persistence and session finalization are transactional and idempotent.
-- Cyberbullying completion/state routes are repaired and completion failures are visible and retryable.
-- Sensitive cyberbullying calibration details are encrypted when an encryption key is configured; aggregate scores remain durable if detailed encryption is unavailable.
+- Disinformation sessions persist ordered, idempotent interactions and finalize transactionally on the last post.
+- Appropriate actions build a capped correct-item streak; inappropriate actions reset it. Reaction time is educational context only and never changes score.
+- Harmful amplification is tracked independently from competency score.
+- Cyberbullying completion remains retryable and persists aggregate results even when sensitive report encryption is unavailable.
+- Cyberbullying resume state is encrypted when a valid key is configured; locale-mismatched sessions are not resumed into the wrong language.
+- Maya and other role output is constrained to group-chat messages. Maya's prompt explicitly forbids stage directions, narration, physical actions, facial expressions, and internal thoughts.
+- The cyberbullying intervention field sends with Enter, keeps Shift+Enter for new lines, and respects IME composition.
 
-## Unified Learning Statistics
+## Localized Online Experience
+
+- The signed-out landing page, Google-only sign-in, navbar, footer, category dossiers, challenge flow, profile, and simulations use the shared neo-brutalist visual language.
+- English and European Portuguese catalogs cover the complete cyberbullying interface and AI-visible narrative.
+- CyberCompass is now online-only: localized application routes use a connection-required gate, progress failures surface visibly, and mutations are no longer queued for offline synchronization.
+- Guest category cards remain discoverable and route through sign-in with validated localized callback URLs.
+- Legacy offline UI, queueing services, and unused dependencies were removed.
+
+## Analytics and Milestones
 
 - Completed quiz cases and simulations count as equally weighted learning activities.
-- Profile analytics now calculate real activity history and current/longest streaks from completion timestamps.
-- Disinformation and cyberbullying category cards show simulation attempt counts and latest scores without changing finite quiz completion denominators.
-- Completing a simulation invalidates cached profile, dashboard, and achievement data immediately.
-- Deterministic milestones cover the first simulation, a score of at least 80, and a low-amplification disinformation streak.
-- Legacy analytics responses remain safe during rolling restarts through a versioned client cache key and field fallbacks.
-
-## Interface Redesign
-
-- Desktop primary navigation is visible in the shared navbar; the profile dropdown is now an account-focused identity card using Lucide icons.
-- The footer uses the light field-guide layout and no longer renders the ETIC/Erasmus image.
-- Deepfakes, disinformation, cyberbullying, and catfishing share a category-specific threat-dossier layout and redesigned case-file interaction flow.
-- Disinformation and cyberbullying simulations are the dominant category hero actions.
-- The profile is simplified into a personal learning record with clear metrics, category progress, recommendations, activity, achievements, and secondary sharing/export controls.
-- New shared UI is localized in English and Portuguese.
+- Activity history and current/longest streaks use real completion dates.
+- Category cards show simulation attempt counts and latest scores without changing finite quiz denominators.
+- Simulation completion immediately invalidates cached profile analytics and achievements.
+- Milestones cover first simulation, simulation scores of at least 80, and a low-amplification disinformation streak.
+- Versioned frontend analytics keys and legacy-field fallbacks remain safe during rolling restarts.
 
 ## Database Migrations
 
-- `007_disinformation_simulation.sql`: adds disinformation session fields, ordered interactions, scenario seeds, and localized scenario metadata.
-- `008_disinformation_post_count.sql`: adds the immutable original expected-post-count column and constraint.
-- `009_disinformation_post_count_options.sql`: updates the valid post counts to exactly 3, 5, or 8 without modifying migration 008.
-- `010_simulation_analytics_repair.sql`: adds completion timestamps, repairs legacy lifecycle state, enforces one active session per user/type, adds milestone uniqueness, and backfills eligible milestones.
+- `007_disinformation_simulation.sql`: adds disinformation session fields, ordered interactions, and localized seeded scenarios.
+- `008_disinformation_post_count.sql`: adds the immutable original expected-post-count constraint.
+- `009_disinformation_post_count_options.sql`: restricts valid post counts to exactly 3, 5, or 8 without modifying migration 008.
+- `010_simulation_analytics_repair.sql`: adds completion timestamps, repairs legacy active sessions, enforces one active session per user/type, adds milestone uniqueness, and backfills eligible milestones.
 
-Migration 010 was applied successfully to the configured Supabase database. It preserved the valid completed disinformation session and marked 52 unrecoverable cyberbullying sessions plus 3 incomplete disinformation sessions as abandoned.
-
-Apply migrations with:
+Migration 010 was previously applied successfully to the configured Supabase database. Apply pending migrations elsewhere with:
 
 ```bash
 make -C backend migrate-db
@@ -60,7 +63,7 @@ make -C backend migrate-db
 
 ## Configuration
 
-The AI service supports:
+The AI service supports the existing provider variables, including:
 
 ```env
 OLLAMA_HOST=http://ai-service:11434
@@ -69,36 +72,42 @@ GEMINI_API_KEY=YOUR_GOOGLE_GEMINI_API_KEY
 GEMINI_MODEL=gemini-3.5-flash
 ```
 
-The database service should configure the existing encryption settings to retain full calibration details:
+The database service requires a base64-encoded 32-byte key for secure cyberbullying resume state:
 
 ```env
+# Generate with: openssl rand -base64 32
 PROGRESS_ENCRYPTION_KEY=base64-encoded-32-byte-key
 PROGRESS_ENCRYPTION_KEY_VERSION=1
 ```
 
-Secrets remain in ignored environment files. Aggregate simulation results are still saved when the calibration-detail encryption key is unavailable.
+Docker Compose requires `PROGRESS_ENCRYPTION_KEY`. Secrets remain in ignored environment files and are never committed.
 
 ## Verification
 
 | Check | Result |
 |---|---:|
 | `cd app && npx tsc --noEmit` | Passed |
-| Targeted Next.js lint for dashboard, profile, and simulations | Passed |
-| `cd backend/database-service && cargo test` | 6 passed |
+| `jq empty app/messages/en.json app/messages/pt.json` | Passed |
+| `cd backend/ai-service && cargo test` | 18 passed |
+| `cd backend/ai-service && cargo check` | Passed |
+| `cd backend/database-service && cargo test` | 7 passed |
 | `cd backend/database-service && cargo check` | Passed with existing dead-code warnings |
-| Database-service startup through migrations/router construction | Passed; an existing process already occupied port 8080 |
-| Migration 010 execution and aggregate Supabase validation | Passed |
-| English and Portuguese JSON validation | Passed |
+| `docker compose config --quiet` | Passed; optional provider-key warnings only |
 | `git diff --check` | Passed |
 
-## Commits
+## Logical Commits
 
 - `feat(simulation): persist disinformation results and analytics`
 - `feat(ui): redesign navigation and learning routes`
 - `docs(project): document simulation delivery`
+- `feat(app): refresh localized online training experience`
+- `feat(ai): localize cyberbullying roleplay`
+- `feat(simulation): secure resumable progress`
+- `docs(pr): refresh branch delivery notes`
 
 ## Reviewer Notes
 
-- Restart the database service so the process on port 8080 loads the repaired route table and analytics implementation.
-- Exercise one cyberbullying and one disinformation completion after restart and confirm dashboard/profile refresh immediately.
-- Configure a valid 32-byte encryption key before environments that must retain detailed cyberbullying calibration reports.
+- Restart both database and AI services so running processes load the encryption error mapping, locale-aware WebSocket behavior, and updated role prompts.
+- Configure `PROGRESS_ENCRYPTION_KEY` before starting Docker Compose or any environment that needs resumable cyberbullying state.
+- Exercise Portuguese cyberbullying start/restore, Enter and Shift+Enter behavior, safety pause/resume, manual completion, and final report persistence.
+- Exercise one full disinformation run and confirm the dashboard/profile refresh immediately after completion.
