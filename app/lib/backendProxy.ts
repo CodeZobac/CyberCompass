@@ -4,10 +4,12 @@ import { cookies } from 'next/headers';
 import { getToken } from 'next-auth/jwt';
 
 const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:8080';
-const JWT_SECRET =
-  process.env.NEXTAUTH_SECRET || process.env.JWT_SECRET || 'change-me-in-production';
+const JWT_SECRET = process.env.NEXTAUTH_SECRET || process.env.JWT_SECRET;
 
 function signJwt(payload: Record<string, unknown>): string {
+  if (!JWT_SECRET) {
+    throw new Error('NEXTAUTH_SECRET or JWT_SECRET must be configured');
+  }
   const header = { alg: 'HS256', typ: 'JWT' };
   const now = Math.floor(Date.now() / 1000);
   const fullPayload = {
@@ -118,7 +120,7 @@ export function transformAnalytics(data: Record<string, any>): Record<string, un
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
-export async function getBackendToken(): Promise<string | null> {
+export async function getBackendToken(requireAdmin = false): Promise<string | null> {
   const cookieStore = await cookies();
 
   // next-auth v4 session cookie name (non-production = no __Secure- prefix)
@@ -137,11 +139,27 @@ export async function getBackendToken(): Promise<string | null> {
   });
 
   if (!token?.sub) return null;
-  return signJwt({
+  const identity = {
     sub: token.sub,
     email: (token.email as string) ?? undefined,
     name: (token.name as string) ?? undefined,
-  });
+  };
+  const userToken = signJwt({ ...identity, role: 'user' });
+
+  if (!requireAdmin) return userToken;
+
+  try {
+    const response = await fetch(`${BACKEND_URL}/api/v1/admin/check`, {
+      headers: { Authorization: `Bearer ${userToken}` },
+      cache: 'no-store',
+    });
+    if (!response.ok) return null;
+    const status = (await response.json()) as { is_admin?: boolean };
+    if (!status.is_admin) return null;
+    return signJwt({ ...identity, role: 'admin' });
+  } catch {
+    return null;
+  }
 }
 
 export async function getSessionUserId(): Promise<string | null> {
@@ -171,6 +189,7 @@ interface ProxyOptions {
   searchParams?: Record<string, string>;
   headers?: Record<string, string>;
   requireAuth?: boolean;
+  requireAdmin?: boolean;
 }
 
 export async function proxyToBackend({
@@ -179,6 +198,7 @@ export async function proxyToBackend({
   body,
   searchParams,
   headers,
+  requireAdmin,
 }: ProxyOptions): Promise<Response> {
   const url = new URL(`${BACKEND_URL}${path}`);
   if (searchParams) {
@@ -192,7 +212,7 @@ export async function proxyToBackend({
     ...headers,
   };
 
-  const token = await getBackendToken();
+  const token = await getBackendToken(requireAdmin);
   if (token) {
     requestHeaders['Authorization'] = `Bearer ${token}`;
   }
@@ -209,8 +229,8 @@ export async function proxyJson(
   transform?: (data: unknown) => unknown,
 ): Promise<NextResponse> {
   if (opts.requireAuth !== false) {
-    const token = await getBackendToken();
-    if (!token) return unauthorized();
+    const userId = await getSessionUserId();
+    if (!userId) return unauthorized();
   }
 
   try {

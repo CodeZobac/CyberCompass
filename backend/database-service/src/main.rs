@@ -1,5 +1,5 @@
-mod db;
 mod crypto;
+mod db;
 mod error;
 mod handlers;
 mod middleware;
@@ -9,7 +9,7 @@ use axum::{
     routing::{get, post, put},
     Router,
 };
-use tower_http::cors::{CorsLayer, Any};
+use tower_http::cors::{Any, CorsLayer};
 use utoipa::OpenApi;
 use utoipa_swagger_ui::SwaggerUi;
 
@@ -40,8 +40,20 @@ use crate::error::ServerError;
         handlers::add_admin,
         handlers::update_admin,
         handlers::delete_admin,
-        handlers::list_questions,
-        handlers::approve_question,
+        handlers::admin_overview,
+        handlers::list_categories,
+        handlers::create_category,
+        handlers::get_category,
+        handlers::update_category,
+        handlers::delete_category,
+        handlers::list_admin_challenges,
+        handlers::create_challenge,
+        handlers::get_admin_challenge,
+        handlers::update_challenge,
+        handlers::delete_challenge,
+        handlers::list_questions_v1,
+        handlers::approve_question_v1,
+        handlers::reject_question,
         handlers::create_simulation,
         handlers::complete_simulation,
         handlers::get_active_simulation,
@@ -92,6 +104,12 @@ use crate::error::ServerError;
         models::admin::UpdateAdminRequest,
         models::admin::PendingChallenge,
         models::admin::ApproveQuestionRequest,
+        models::admin::CategoryRequest,
+        models::admin::LocalizedChallengeContent,
+        models::admin::LocalizedOptionContent,
+        models::admin::AdminChallengeOptionRequest,
+        models::admin::AdminChallengeRequest,
+        models::admin::AdminOverviewResponse,
         models::progress::MigrateDetail,
         handlers::progress::ProgressItem,
         handlers::progress::ProgressWithChallenge,
@@ -141,8 +159,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
         .init();
 
-    let database_url = std::env::var("DATABASE_URL")
-        .expect("DATABASE_URL must be set");
+    let database_url = std::env::var("DATABASE_URL").expect("DATABASE_URL must be set");
     let host = std::env::var("BACKEND_HOST").unwrap_or_else(|_| "0.0.0.0".into());
     let port: u16 = std::env::var("BACKEND_PORT")
         .unwrap_or_else(|_| "8080".into())
@@ -160,35 +177,119 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .allow_headers(Any);
 
     let public_routes = Router::new()
-        .route("/api/v1/challenges/catalog", get(handlers::get_challenge_catalog))
-        .route("/api/progress/anonymous", post(handlers::record_anonymous_progress))
+        .route(
+            "/api/v1/challenges/catalog",
+            get(handlers::get_challenge_catalog),
+        )
+        .route(
+            "/api/progress/anonymous",
+            post(handlers::record_anonymous_progress),
+        )
         .route("/api/progress/beacon", post(handlers::beacon_sync));
 
+    let admin_routes = Router::new()
+        .route(
+            "/api/v1/admin/users",
+            get(handlers::list_admins).post(handlers::add_admin),
+        )
+        .route(
+            "/api/v1/admin/users/{id}",
+            put(handlers::update_admin).delete(handlers::delete_admin),
+        )
+        .route("/api/v1/admin/overview", get(handlers::admin_overview))
+        .route(
+            "/api/v1/admin/categories",
+            get(handlers::list_categories).post(handlers::create_category),
+        )
+        .route(
+            "/api/v1/admin/categories/{id}",
+            get(handlers::get_category)
+                .put(handlers::update_category)
+                .delete(handlers::delete_category),
+        )
+        .route(
+            "/api/v1/admin/challenges",
+            get(handlers::list_admin_challenges).post(handlers::create_challenge),
+        )
+        .route(
+            "/api/v1/admin/challenges/{id}",
+            get(handlers::get_admin_challenge)
+                .put(handlers::update_challenge)
+                .delete(handlers::delete_challenge),
+        )
+        .route("/api/v1/admin/questions", get(handlers::list_questions_v1))
+        .route(
+            "/api/v1/admin/questions/{id}/approve",
+            post(handlers::approve_question_v1),
+        )
+        .route(
+            "/api/v1/admin/questions/{id}/reject",
+            post(handlers::reject_question),
+        )
+        .route_layer(axum::middleware::from_fn(
+            crate::middleware::admin_role_middleware,
+        ));
+
     let authenticated_routes = Router::new()
-        .route("/api/challenges", get(handlers::get_challenges).post(handlers::record_progress))
+        .route(
+            "/api/challenges",
+            get(handlers::get_challenges).post(handlers::record_progress),
+        )
         .route("/api/v1/challenges", get(handlers::get_challenges_v1))
         .route("/api/challenges/submit", post(handlers::submit_question))
         .route("/api/progress", get(handlers::get_progress))
-        .route("/api/v1/progress", get(handlers::get_progress_v1).post(handlers::record_progress_v1))
+        .route(
+            "/api/v1/progress",
+            get(handlers::get_progress_v1).post(handlers::record_progress_v1),
+        )
         .route("/api/v1/progress/sync", post(handlers::sync_progress))
-        .route("/api/progress/migrate", post(handlers::migrate_anonymous_progress))
+        .route(
+            "/api/progress/migrate",
+            post(handlers::migrate_anonymous_progress),
+        )
         .route("/api/profile/analytics", get(handlers::get_analytics))
-        .route("/api/profile/achievements", get(handlers::get_achievements).post(handlers::create_achievement))
-        .route("/api/profile/share", post(handlers::create_share_link).get(handlers::get_share_links).delete(handlers::delete_share_link))
-        .route("/api/profile/shared/{token}", get(handlers::get_shared_profile))
-        .route("/api/admin/check", get(handlers::check_admin))
-        .route("/api/admin/users", get(handlers::list_admins).post(handlers::add_admin))
-        .route("/api/admin/users/{id}", put(handlers::update_admin).delete(handlers::delete_admin))
-        .route("/api/admin/questions", get(handlers::list_questions))
-        .route("/api/admin/questions/{id}/approve", post(handlers::approve_question))
+        .route(
+            "/api/profile/achievements",
+            get(handlers::get_achievements).post(handlers::create_achievement),
+        )
+        .route(
+            "/api/profile/share",
+            post(handlers::create_share_link)
+                .get(handlers::get_share_links)
+                .delete(handlers::delete_share_link),
+        )
+        .route(
+            "/api/profile/shared/{token}",
+            get(handlers::get_shared_profile),
+        )
+        .route("/api/v1/admin/check", get(handlers::check_admin))
         .route("/api/profile/export", post(handlers::export_profile))
         .route("/api/v1/simulations", post(handlers::create_simulation))
-        .route("/api/v1/simulations/:id/complete", put(handlers::complete_simulation))
-        .route("/api/v1/simulations/:id/state", put(handlers::save_simulation_state))
-        .route("/api/v1/simulations/active", get(handlers::get_active_simulation))
-        .route("/api/v1/simulations/disinformation", post(handlers::create_disinformation_simulation))
-        .route("/api/v1/simulations/:id/interactions", post(handlers::record_disinformation_interaction))
-        .route("/api/v1/simulations/:id/results", get(handlers::get_disinformation_results))
+        .route(
+            "/api/v1/simulations/:id/complete",
+            put(handlers::complete_simulation),
+        )
+        .route(
+            "/api/v1/simulations/:id/state",
+            put(handlers::save_simulation_state),
+        )
+        .route(
+            "/api/v1/simulations/active",
+            get(handlers::get_active_simulation),
+        )
+        .route(
+            "/api/v1/simulations/disinformation",
+            post(handlers::create_disinformation_simulation),
+        )
+        .route(
+            "/api/v1/simulations/:id/interactions",
+            post(handlers::record_disinformation_interaction),
+        )
+        .route(
+            "/api/v1/simulations/:id/results",
+            get(handlers::get_disinformation_results),
+        )
+        .merge(admin_routes)
         .layer(axum::middleware::from_fn_with_state(
             pool.clone(),
             crate::middleware::auth_middleware,

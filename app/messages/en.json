@@ -264,22 +264,51 @@
   },
   "submitQuestion": {
     "title": "Submit a Question",
+    "eyebrow": "Community field report",
+    "intro": "Turn a real digital dilemma into a learning moment. Share a clear scenario, propose four possible responses, and show which choice best reduces harm.",
+    "reviewNote": {
+      "label": "Human reviewed",
+      "description": "Every submission is checked by the CyberCompass team before it can appear in the challenge library."
+    },
+    "steps": {
+      "submit": {"title": "Write the scenario", "description": "Describe one focused situation that learners can realistically encounter online."},
+      "review": {"title": "We review it", "description": "An administrator checks clarity, safety, translations, and the proposed answer."},
+      "publish": {"title": "Learners explore", "description": "Approved questions become bilingual challenges in the learning library."}
+    },
     "language": "Question Language",
+    "languageHelp": "Choose the language you are using to write this submission.",
+    "languages": {"en": "English", "pt": "Português"},
     "form": {
+      "eyebrow": "Submission worksheet",
+      "heading": "Build your dilemma",
+      "requiredNote": "All fields required",
       "title": "Question Title",
+      "titlePlaceholder": "e.g. A friend shares a suspicious video",
       "description": "Question Description",
+      "descriptionPlaceholder": "Explain the situation, the people involved, and the decision the learner must make.",
       "category": "Category",
+      "categoryPlaceholder": "Choose a category",
+      "categories": {"catfishing": "Catfishing", "cyberbullying": "Cyberbullying", "deepfakes": "Deepfakes", "disinformation": "Disinformation"},
       "options": "Answer Options",
       "correctAnswer": "Correct Answer",
+      "correctAnswerHelp": "Select the strongest response by clicking its letter, then write all four choices.",
       "option": "Option",
+      "optionPlaceholder": "Write option {number}",
       "submit": "Submit Question",
+      "submitting": "Submitting...",
       "validation": {
         "required": "This field is required",
         "selectCorrect": "Please select the correct answer"
       }
     },
     "success": "Question submitted successfully! It will be reviewed by our team.",
-    "error": "Failed to submit question. Please try again."
+    "error": "Failed to submit question. Please try again.",
+    "tips": {
+      "title": "Strong question checklist",
+      "item1": "Use a specific situation instead of asking for a definition.",
+      "item2": "Make every option plausible, but keep one clearly safest and most ethical.",
+      "item3": "Avoid real names, private details, and content that could identify someone."
+    }
   },
   "admin": {
     "dashboard": {
@@ -720,5 +749,75 @@
     "memberSince": "Member since",
     "sharedProfileError": "Unable to Load Profile",
     "goBack": "Go Back"
+  },
+  "adminStudio": {
+    "eyebrow": "Content command center",
+    "loading": "Checking administrator access...",
+    "save": "Save",
+    "add": "Add",
+    "edit": "Edit",
+    "delete": "Delete",
+    "cancel": "Cancel",
+    "empty": "Nothing to show here yet.",
+    "all": "All",
+    "draft": "Draft",
+    "published": "Published",
+    "pending": "Pending",
+    "rejected": "Rejected",
+    "nav": {"label":"Administration navigation","dashboard":"Overview","challenges":"Content","questions":"Review queue","users":"Administrators"},
+    "dashboard": {
+      "title": "Admin field desk",
+      "description": "Keep every ethical dilemma accurate, bilingual, and ready for learners.",
+      "pending": "Pending reviews",
+      "drafts": "Draft challenges",
+      "published": "Published challenges",
+      "categories": "Categories",
+      "manageContent": "Manage challenge library",
+      "manageContentHelp": "Create categories, write bilingual challenges, manage answers, and preview drafts.",
+      "review": "Review community questions",
+      "reviewHelp": "Translate, validate, approve, or reject learner submissions."
+    },
+    "content": {
+      "title": "Challenge library",
+      "description": "Manage categories and bilingual dilemmas. New challenges remain drafts until you publish them.",
+      "newChallenge": "New challenge",
+      "editChallenge": "Edit challenge",
+      "newCategory": "New category",
+      "editCategory": "Edit category",
+      "category": "Category",
+      "difficulty": "Difficulty",
+      "order": "Display order",
+      "titleLabel": "Title",
+      "descriptionLabel": "Description",
+      "options": "Options",
+      "option": "Option",
+      "publish": "Publish this challenge",
+      "preview": "Draft preview",
+      "previewPlaceholder": "Your challenge title appears here",
+      "name": "Internal category name",
+      "slug": "category-slug",
+      "library": "Saved challenges",
+      "deleteCategoryWarning": "Delete this category and every challenge and progress record beneath it? This cannot be undone.",
+      "deleteChallengeWarning": "Delete this challenge, its options, and related progress? This cannot be undone."
+    },
+    "questions": {
+      "title": "Community review queue",
+      "description": "Turn promising community submissions into complete English and Portuguese challenges.",
+      "anonymous": "Anonymous",
+      "noCategory": "No category",
+      "review": "Review",
+      "reject": "Reject",
+      "approve": "Approve and publish",
+      "rejectWarning": "Reject this submission? It will remain in the rejected history."
+    },
+    "users": {
+      "title": "Administrator roles",
+      "description": "Grant and revoke administrative access using existing CyberCompass accounts.",
+      "add": "Add administrator",
+      "root": "Root administrator",
+      "canManage": "Can manage administrators",
+      "noPermission": "You do not have permission to manage administrators.",
+      "removeWarning": "Remove this administrator's access?"
+    }
   }
 }

@@ -48,15 +48,16 @@ pub async fn get_challenge_catalog(
     .map_err(|e| ServerError::Internal(e.to_string()))?;
 
     let Some(category_id) = category_id else {
-        return Ok(Json(ChallengeCatalogResponse { challenges: Vec::new() }));
+        return Ok(Json(ChallengeCatalogResponse {
+            challenges: Vec::new(),
+        }));
     };
 
-    let challenges = sqlx::query_as!(
-        Challenge,
+    let challenges = sqlx::query_as::<_, Challenge>(
         r#"SELECT id, category_id, title, description, difficulty, order_index, created_at, updated_at
-           FROM challenges WHERE category_id = $1 ORDER BY order_index"#,
-        category_id
+           FROM challenges WHERE category_id = $1 AND is_published = true ORDER BY order_index"#,
     )
+    .bind(category_id)
     .fetch_all(&db)
     .await
     .map_err(|e| ServerError::Internal(e.to_string()))?;
@@ -93,7 +94,9 @@ pub async fn get_challenge_catalog(
         });
     }
 
-    Ok(Json(ChallengeCatalogResponse { challenges: catalog }))
+    Ok(Json(ChallengeCatalogResponse {
+        challenges: catalog,
+    }))
 }
 
 #[utoipa::path(
@@ -118,7 +121,11 @@ pub async fn get_challenges(
 
     let category_slug = match params.category {
         Some(slug) => slug,
-        None => return Err(ServerError::BadRequest("Category parameter is required".into())),
+        None => {
+            return Err(ServerError::BadRequest(
+                "Category parameter is required".into(),
+            ))
+        }
     };
 
     let category_row = sqlx::query_scalar!(
@@ -134,12 +141,11 @@ pub async fn get_challenges(
         None => return Ok(Json(serde_json::json!({ "challenges": [] }))),
     };
 
-    let challenges = sqlx::query_as!(
-        Challenge,
+    let challenges = sqlx::query_as::<_, Challenge>(
         r#"SELECT id, category_id, title, description, difficulty, order_index, created_at, updated_at
-           FROM challenges WHERE category_id = $1 ORDER BY order_index"#,
-        category_id
+           FROM challenges WHERE category_id = $1 AND is_published = true ORDER BY order_index"#,
     )
+    .bind(category_id)
     .fetch_all(&db)
     .await
     .map_err(|e| ServerError::Internal(e.to_string()))?;
@@ -247,7 +253,9 @@ pub async fn record_progress(
     .fetch_optional(&db)
     .await
     .map_err(|e| ServerError::Internal(e.to_string()))?
-    .ok_or(ServerError::BadRequest("Invalid option or challenge".into()))?;
+    .ok_or(ServerError::BadRequest(
+        "Invalid option or challenge".into(),
+    ))?;
 
     let is_correct = selected_option;
 

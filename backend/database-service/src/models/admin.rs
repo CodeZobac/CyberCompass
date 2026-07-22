@@ -70,3 +70,50 @@ pub struct ApproveQuestionRequest {
     pub difficulty: Option<i32>,
     pub category_id: Option<Uuid>,
 }
+
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct CategoryRequest {
+    pub name: String,
+    pub slug: String,
+    pub description: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema)]
+pub struct LocalizedChallengeContent {
+    pub title: String,
+    pub description: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema)]
+pub struct LocalizedOptionContent {
+    pub en: String,
+    pub pt: String,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema)]
+pub struct AdminChallengeOptionRequest {
+    pub is_correct: bool,
+    pub translations: LocalizedOptionContent,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema)]
+pub struct AdminChallengeRequest {
+    pub category_id: Uuid,
+    pub difficulty: i32,
+    pub order_index: i32,
+    #[serde(default)]
+    pub is_published: bool,
+    pub en: LocalizedChallengeContent,
+    pub pt: LocalizedChallengeContent,
+    pub options: Vec<AdminChallengeOptionRequest>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct AdminOverviewResponse {
+    pub pending_questions: i64,
+    pub rejected_questions: i64,
+    pub draft_challenges: i64,
+    pub published_challenges: i64,
+    pub categories: i64,
+    pub administrators: i64,
+}

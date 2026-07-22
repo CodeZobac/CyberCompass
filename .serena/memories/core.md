@@ -30,4 +30,6 @@ CyberCompass is a cyber-ethics education platform split into three services.
 - Signed-out home-page visual and content contract: `mem:frontend/guest_landing_design`
 - Category landing and case-file training experience: `mem:frontend/category_training_routes`
 - Profile learning-record information architecture: `mem:frontend/profile_learning_record`
+- Admin content CRUD, publication, approval, role authorization, and API contracts: `mem:features/admin_content_management`
+- Community question submission visual and form contract: `mem:frontend/submit_question_design`
 - AI observability, privacy, usage, and OTLP TLS: `mem:architecture/ai_observability`

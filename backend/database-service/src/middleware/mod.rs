@@ -5,7 +5,7 @@ use axum::{
     middleware::Next,
     response::Response,
 };
-use jsonwebtoken::{decode, DecodingKey, Validation, Algorithm};
+use jsonwebtoken::{decode, Algorithm, DecodingKey, Validation};
 use serde::Deserialize;
 
 use crate::db::Db;
@@ -17,6 +17,7 @@ pub struct AuthUser {
     pub user_id: String,
     pub email: Option<String>,
     pub name: Option<String>,
+    pub role: String,
 }
 
 impl AuthUser {
@@ -25,8 +26,25 @@ impl AuthUser {
             user_id: claims.sub.clone(),
             email: claims.email.clone(),
             name: claims.name.clone(),
+            role: claims.role.clone().unwrap_or_else(|| "user".into()),
         }
     }
+}
+
+/// Applied to every administrative route after JWT authentication. Database
+/// membership is checked again by handlers so role removals take effect immediately.
+pub async fn admin_role_middleware(req: Request, next: Next) -> Result<Response, ServerError> {
+    let is_admin = req
+        .extensions()
+        .get::<AuthUser>()
+        .map(|user| user.role == "admin")
+        .unwrap_or(false);
+
+    if !is_admin {
+        return Err(ServerError::Forbidden("Administrator role required".into()));
+    }
+
+    Ok(next.run(req).await)
 }
 
 #[derive(Debug, Clone)]
@@ -71,18 +89,16 @@ pub async fn auth_middleware(
                 .get("cookie")
                 .and_then(|v| v.to_str().ok())
                 .and_then(|cookies| {
-                    cookies
-                        .split(';')
-                        .find_map(|c| {
-                            let mut parts = c.trim().splitn(2, '=');
-                            let name = parts.next()?.trim();
-                            let value = parts.next()?.trim();
-                            if name == "next-auth.session-token" {
-                                Some(value.to_string())
-                            } else {
-                                None
-                            }
-                        })
+                    cookies.split(';').find_map(|c| {
+                        let mut parts = c.trim().splitn(2, '=');
+                        let name = parts.next()?.trim();
+                        let value = parts.next()?.trim();
+                        if name == "next-auth.session-token" {
+                            Some(value.to_string())
+                        } else {
+                            None
+                        }
+                    })
                 });
             match cookie {
                 Some(t) => t,
