@@ -9,7 +9,8 @@ export async function POST(
   const body = await request.json();
   return proxyJson({
     method: 'POST',
-    path: `/api/admin/questions/${id}/approve`,
+    path: `/api/v1/admin/questions/${id}/approve`,
     body: camelToSnakeKeys(body),
+    requireAdmin: true,
   });
 }

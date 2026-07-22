@@ -90,4 +90,6 @@ pub struct Claims {
     pub iat: i64,
     pub iss: String,
     pub aud: String,
+    #[serde(default)]
+    pub role: Option<String>,
 }

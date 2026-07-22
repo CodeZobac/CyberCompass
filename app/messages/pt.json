@@ -258,22 +258,51 @@
   },
   "submitQuestion": {
     "title": "Submeter uma Pergunta",
+    "eyebrow": "Relatório da comunidade",
+    "intro": "Transforme um dilema digital real num momento de aprendizagem. Partilhe um cenário claro, proponha quatro respostas possíveis e indique a escolha que melhor reduz o dano.",
+    "reviewNote": {
+      "label": "Revisto por pessoas",
+      "description": "Todas as submissões são verificadas pela equipa CyberCompass antes de poderem aparecer na biblioteca de desafios."
+    },
+    "steps": {
+      "submit": {"title": "Escreva o cenário", "description": "Descreva uma situação específica que os alunos possam encontrar realisticamente online."},
+      "review": {"title": "Nós revemos", "description": "Um administrador verifica a clareza, segurança, traduções e a resposta proposta."},
+      "publish": {"title": "Os alunos exploram", "description": "As perguntas aprovadas tornam-se desafios bilingues na biblioteca de aprendizagem."}
+    },
     "language": "Idioma da Pergunta",
+    "languageHelp": "Escolha o idioma utilizado para escrever esta submissão.",
+    "languages": {"en": "English", "pt": "Português"},
     "form": {
+      "eyebrow": "Ficha de submissão",
+      "heading": "Construa o seu dilema",
+      "requiredNote": "Todos os campos obrigatórios",
       "title": "Título da Pergunta",
+      "titlePlaceholder": "ex.: Um amigo partilha um vídeo suspeito",
       "description": "Descrição da Pergunta",
+      "descriptionPlaceholder": "Explique a situação, as pessoas envolvidas e a decisão que o aluno deve tomar.",
       "category": "Categoria",
+      "categoryPlaceholder": "Escolha uma categoria",
+      "categories": {"catfishing": "Catfishing", "cyberbullying": "Ciberbullying", "deepfakes": "Deepfakes", "disinformation": "Desinformação"},
       "options": "Opções de Resposta",
       "correctAnswer": "Resposta Correta",
+      "correctAnswerHelp": "Selecione a resposta mais forte clicando na letra e escreva as quatro opções.",
       "option": "Opção",
+      "optionPlaceholder": "Escreva a opção {number}",
       "submit": "Submeter Pergunta",
+      "submitting": "A submeter...",
       "validation": {
         "required": "Este campo é obrigatório",
         "selectCorrect": "Por favor selecione a resposta correta"
       }
     },
     "success": "Pergunta submetida com sucesso! Será revista pela nossa equipa.",
-    "error": "Falha ao submeter pergunta. Tente novamente."
+    "error": "Falha ao submeter pergunta. Tente novamente.",
+    "tips": {
+      "title": "Lista para uma pergunta forte",
+      "item1": "Use uma situação específica em vez de pedir uma definição.",
+      "item2": "Torne todas as opções plausíveis, mas mantenha uma claramente mais segura e ética.",
+      "item3": "Evite nomes reais, detalhes privados e conteúdo que possa identificar alguém."
+    }
   },
   "admin": {
     "dashboard": {
@@ -716,5 +745,75 @@
     "memberSince": "Membro desde",
     "sharedProfileError": "Não foi Possível Carregar o Perfil",
     "goBack": "Voltar"
+  },
+  "adminStudio": {
+    "eyebrow": "Centro de comando de conteúdo",
+    "loading": "A verificar acesso de administrador...",
+    "save": "Guardar",
+    "add": "Adicionar",
+    "edit": "Editar",
+    "delete": "Eliminar",
+    "cancel": "Cancelar",
+    "empty": "Ainda não há conteúdo para mostrar.",
+    "all": "Todos",
+    "draft": "Rascunho",
+    "published": "Publicado",
+    "pending": "Pendente",
+    "rejected": "Rejeitada",
+    "nav": {"label":"Navegação da administração","dashboard":"Visão geral","challenges":"Conteúdo","questions":"Fila de revisão","users":"Administradores"},
+    "dashboard": {
+      "title": "Mesa de administração",
+      "description": "Mantenha cada dilema ético correto, bilingue e pronto para os alunos.",
+      "pending": "Revisões pendentes",
+      "drafts": "Desafios em rascunho",
+      "published": "Desafios publicados",
+      "categories": "Categorias",
+      "manageContent": "Gerir biblioteca de desafios",
+      "manageContentHelp": "Crie categorias, escreva desafios bilingues, gira respostas e pré-visualize rascunhos.",
+      "review": "Rever perguntas da comunidade",
+      "reviewHelp": "Traduza, valide, aprove ou rejeite submissões dos alunos."
+    },
+    "content": {
+      "title": "Biblioteca de desafios",
+      "description": "Gira categorias e dilemas bilingues. Novos desafios permanecem em rascunho até serem publicados.",
+      "newChallenge": "Novo desafio",
+      "editChallenge": "Editar desafio",
+      "newCategory": "Nova categoria",
+      "editCategory": "Editar categoria",
+      "category": "Categoria",
+      "difficulty": "Dificuldade",
+      "order": "Ordem de apresentação",
+      "titleLabel": "Título",
+      "descriptionLabel": "Descrição",
+      "options": "Opções",
+      "option": "Opção",
+      "publish": "Publicar este desafio",
+      "preview": "Pré-visualização do rascunho",
+      "previewPlaceholder": "O título do desafio aparece aqui",
+      "name": "Nome interno da categoria",
+      "slug": "slug-da-categoria",
+      "library": "Desafios guardados",
+      "deleteCategoryWarning": "Eliminar esta categoria e todos os desafios e progressos associados? Esta ação é irreversível.",
+      "deleteChallengeWarning": "Eliminar este desafio, as opções e o progresso associado? Esta ação é irreversível."
+    },
+    "questions": {
+      "title": "Fila de revisão da comunidade",
+      "description": "Transforme submissões promissoras em desafios completos em Português e Inglês.",
+      "anonymous": "Anónimo",
+      "noCategory": "Sem categoria",
+      "review": "Rever",
+      "reject": "Rejeitar",
+      "approve": "Aprovar e publicar",
+      "rejectWarning": "Rejeitar esta submissão? Permanecerá no histórico de rejeitadas."
+    },
+    "users": {
+      "title": "Funções de administrador",
+      "description": "Conceda e remova acesso administrativo através de contas CyberCompass existentes.",
+      "add": "Adicionar administrador",
+      "root": "Administrador principal",
+      "canManage": "Pode gerir administradores",
+      "noPermission": "Não tem permissão para gerir administradores.",
+      "removeWarning": "Remover o acesso deste administrador?"
+    }
   }
 }

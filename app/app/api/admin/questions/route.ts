@@ -6,5 +6,5 @@ export async function GET(request: NextRequest) {
   const status = request.nextUrl.searchParams.get('status');
   if (status) searchParams.status = status;
 
-  return proxyJson({ method: 'GET', path: '/api/admin/questions', searchParams });
+  return proxyJson({ method: 'GET', path: '/api/v1/admin/questions', searchParams, requireAdmin: true });
 }
