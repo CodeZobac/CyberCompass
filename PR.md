@@ -1,59 +1,72 @@
-# Pull Request: Admin Content Management and Community Questions
+# Pull Request: Interactive Deepfake Detection Challenge
 
 ## Branch
 
-`US-7/Admin-Panel-for-Challenge-&-Question-Management`
+`US-4/Interactive-Deepfake-Detection-Challenge`
 
 ## Summary
 
-This branch completes the administrator workflow for managing CyberCompass challenge content and refreshes the community question submission experience. Administrators can manage categories, bilingual challenges and answer options, preview drafts, publish content, review community submissions, and manage administrator roles through the relocated Rust database service.
+This branch delivers an interactive bilingual deepfake-detection lab with real/deepfake verdicts, progressive difficulty, timed media analysis, confidence scoring, indicator breakdowns, and streamed ZeroClaw coaching. It also replaces the temporary procedural media with an administrator-managed, consent-aware production workflow backed by private S3-compatible storage.
 
-The browser continues to use Next.js route handlers under `/api/admin/*`; those handlers now proxy the versioned Rust API under `/api/v1/admin/*`.
+The learner lab remains unavailable until an administrator publishes a complete reviewed pack, so generic beeps or noise are never presented as meaningful training material.
 
 ## Architecture and Public Interfaces
 
-- JWT claims now include a `user` or `admin` role. Administrative proxies resolve current database membership before issuing a short-lived admin token.
-- Rust admin middleware validates the signed role, issuer, audience, and expiration. Handlers also recheck `admin_users`, so role revocation takes effect immediately.
-- New versioned admin resources cover overview metrics, categories, challenges, pending questions, approval/rejection, and administrator users.
-- All public admin handlers and schemas are registered with Utoipa and remain browsable at `/swagger-ui`.
-- The final root administrator cannot be demoted or removed.
+- Browser REST calls remain behind Next.js route handlers under `/api/deepfakes/*` and `/api/admin/deepfake-packs/*`.
+- The database service owns challenge truth, immutable attempts, scoring, adaptive difficulty, provenance, pack publication, media inspection, and signed playback authorization.
+- The AI service registers `analyze_media_metadata` and `adaptive_deepfake_difficulty` tools and streams feedback as `text_delta` WebSocket events with an `isFinished` terminal flag.
+- Deepfake AI tracing follows `interaction.session`, `orchestration.flow`, `operation.unit`, and `model.inference`, with personal-media traces restricted to non-identifying aggregate metadata.
+- New database and admin endpoints are registered with Utoipa.
 
-## Challenge and Approval Workflow
+## Learner Experience
 
-- Administrators can create, read, update, publish/unpublish, preview, and permanently delete challenges with nested answer options.
-- English and Portuguese challenge and option content is required; difficulty is constrained to 1–5 and exactly one option must be correct.
-- Public challenge endpoints exclude drafts, while the admin API returns both draft and published content.
-- Approval locks the pending submission and transactionally creates the challenge, EN/PT translations, options, and option translations before deleting the pending row.
-- Rejected submissions remain available as review history with reviewer and timestamp.
-- Category labels remain localized through the application message catalogs rather than a database translation table.
-- Bulk import/export remains intentionally deferred.
+- Users inspect audio or video, select `Real` or `Deepfake`, optionally identify observable indicators, and receive an authoritative post-analysis breakdown.
+- Confidence uses difficulty-weighted historical accuracy and adaptive selection moves by at most one difficulty level.
+- Timers begin on first media playback.
+- ZeroClaw streams concise analysis grounded in persisted attempt context; deterministic feedback remains available if the model or WebSocket fails.
+- Personal audio/image analysis remains unscored. Raw files stay in the browser and only bounded numeric features are sent.
+- When no reviewed content pack is published, the localized learner page explains that new training media is being prepared.
 
-## Frontend Experience
+## Content Production and Administration
 
-- The localized admin area now has a shared access guard, real overview metrics, neo-brutalist navigation, React Query server state, and React Hook Form data entry.
-- `/admin/challenges` includes category management, bilingual challenge editing, publication controls, and an integrated EN/PT preview.
-- `/admin/questions` supports translation, category/difficulty assignment, approval, and rejection.
-- `/admin/users` supports root and administrator-management permissions.
-- `/submit-question` now uses the shared warm-paper neo-brutalist design, localized editorial guidance, accessible submission feedback, and an explicit locale passed to server-side translations.
+- `/[locale]/admin/deepfakes` supports creating packs, bilingual case metadata, detection clues, consent provenance, and English/Portuguese media uploads.
+- Uploads go directly to a private S3-compatible bucket through short-lived signed PUT URLs.
+- The database service downloads a bounded stream and validates it with `ffprobe` before marking it ready.
+- MP3 audio is limited to 5–60 seconds and 25 MB.
+- MP4 video is limited to 5–90 seconds, 1920×1080, and 100 MB.
+- Publication requires exactly ten cases: one audio and one video at each difficulty, five authentic and five deepfake verdicts, provenance attestation for every case, and 20 ready localized assets.
+- Learner playback uses authenticated same-origin routes and short-lived signed GET redirects.
+- The consent and media-production checklist is documented in `docs/deepfake-content-production.md`.
 
-## Database Migration
+## Migrations
 
-- `011_admin_content_management.sql` adds draft/publication state and indexes, migrates existing challenges as published, normalizes legacy review states, and adjusts foreign-key deletion behavior for category, option, and administrator management.
-- Migration 011 has been applied successfully to the configured live database.
-- Challenge and category deletion is intentionally permanent and may cascade to associated progress.
+- `012_deepfake_detection_challenge.sql` adds media metadata, localized transcripts, indicators, immutable attempts, selected-indicator records, and the initial challenge domain.
+- `013_deepfake_content_packs.sql` unpublishes the procedural fixtures, adds content packs, private media assets, localized variants, consent provenance, and pack ownership.
+- Procedural beep/noise files were removed from the application.
+- Migrations were not applied to a live database during this work.
 
 ## Configuration
 
-The Next.js application and database service must share their JWT signing configuration:
+The database and AI services share:
 
 ```env
-NEXTAUTH_SECRET=replace-with-a-secure-secret
-JWT_SECRET=replace-with-the-same-secure-secret
-JWT_ISSUER=cybercompass-web
-JWT_AUDIENCE=cybercompass-api
+ZEROCLAW_INTERNAL_TOKEN=replace-with-a-long-random-shared-secret
+DATABASE_SERVICE_URL=http://backend-service:8080
 ```
 
-Secrets remain in ignored environment files and are never committed.
+Private media storage uses:
+
+```env
+DEEPFAKE_MEDIA_BUCKET=your-private-media-bucket
+DEEPFAKE_MEDIA_REGION=eu-west-1
+DEEPFAKE_MEDIA_ENDPOINT=
+DEEPFAKE_MEDIA_FORCE_PATH_STYLE=false
+AWS_ACCESS_KEY_ID=replace-with-access-key
+AWS_SECRET_ACCESS_KEY=replace-with-secret-key
+AWS_SESSION_TOKEN=
+```
+
+The bucket must remain private and allow browser `PUT` requests from the exact CyberCompass deployment origins through its CORS policy.
 
 ## Verification
 
@@ -61,19 +74,26 @@ Secrets remain in ignored environment files and are never committed.
 |---|---:|
 | `cd app && npx tsc --noEmit` | Passed |
 | `jq empty app/messages/en.json app/messages/pt.json` | Passed |
-| `cd backend/database-service && cargo test` | 10 passed |
+| `cd backend/database-service && cargo test` | 14 passed |
 | `cd backend/database-service && cargo check` | Passed with existing dead-code warnings |
+| `cd backend/ai-service && cargo test` | 20 passed |
+| `cd backend/ai-service && cargo check` | Passed |
 | `git diff --check` | Passed |
 
-The live migration was run by the project owner. Automated database-backed transaction tests were not run locally because no local PostgreSQL server was available.
+A live database migration and S3 upload/playback smoke test remain pending because database and bucket credentials were not provided.
 
 ## Logical Commits
 
-- `feat(content): deliver admin management and community submissions`
+- `f71e076 feat(database): add managed deepfake content packs`
+- `4bf9ab8 feat(ai): stream adaptive deepfake analysis`
+- `35e1311 feat(web): deliver interactive deepfake media lab`
+- `7d9e9e9 docs(deepfakes): add consented media production guide`
 
 ## Reviewer Notes
 
-- Confirm regular users receive `403` from protected admin resources and administrators can access draft content.
-- Exercise challenge create/edit/publish/delete in both locales and confirm drafts remain absent from the public catalog.
-- Approve and reject representative pending submissions and verify approval removes only the successfully migrated pending row.
-- Verify `/pt/submit-question` renders Portuguese editorial and form copy while `/submit-question` remains English.
+- Apply migrations 012 and 013 to the intended development database.
+- Configure private bucket credentials and CORS, then upload one MP3 and one MP4 in both locales.
+- Confirm incomplete or unbalanced packs cannot publish.
+- Confirm regular users cannot reach admin resources or unpublished media.
+- Exercise verdict submission, timeout, multiple adaptive turns, WebSocket fallback, and page teardown.
+- Verify no filenames, bucket keys, correctness flags, or provenance details leak through the learner catalog.
