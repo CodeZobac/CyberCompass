@@ -2,6 +2,7 @@ mod crypto;
 mod db;
 mod error;
 mod handlers;
+mod media_storage;
 mod middleware;
 mod models;
 
@@ -21,6 +22,15 @@ use crate::error::ServerError;
         handlers::get_challenges,
         handlers::get_challenges_v1,
         handlers::get_challenge_catalog,
+        handlers::submit_deepfake_verdict,
+        handlers::get_deepfake_attempt_context,
+        handlers::list_deepfake_packs,
+        handlers::create_deepfake_pack,
+        handlers::create_deepfake_case,
+        handlers::create_media_upload,
+        handlers::finalize_media_upload,
+        handlers::publish_deepfake_pack,
+        handlers::deepfake_media_playback,
         handlers::record_progress,
         handlers::submit_question,
         handlers::get_progress,
@@ -73,6 +83,27 @@ use crate::error::ServerError;
         models::challenge::RecordProgressResponse,
         models::challenge::SubmitQuestionRequest,
         models::challenge::SubmitQuestionResponse,
+        models::deepfake::DeepfakeChallengeSet,
+        models::deepfake::DeepfakeChallengeItem,
+        models::deepfake::DeepfakeMediaDto,
+        models::deepfake::DeepfakeOptionDto,
+        models::deepfake::DeepfakeIndicatorPrompt,
+        models::deepfake::SubmitDeepfakeVerdict,
+        models::deepfake::DeepfakeVerdictResponse,
+        models::deepfake::IndicatorBreakdown,
+        models::deepfake::IndicatorResult,
+        models::deepfake::DeepfakeAttemptContext,
+        models::deepfake_admin::CreateDeepfakePackRequest,
+        models::deepfake_admin::DeepfakePackSummary,
+        models::deepfake_admin::CreateDeepfakeCaseRequest,
+        models::deepfake_admin::DeepfakeCaseLocale,
+        models::deepfake_admin::DeepfakeIndicatorInput,
+        models::deepfake_admin::DeepfakeIndicatorLocale,
+        models::deepfake_admin::DeepfakeProvenanceInput,
+        models::deepfake_admin::CreatedDeepfakeCase,
+        models::deepfake_admin::CreateMediaUploadRequest,
+        models::deepfake_admin::CreateMediaUploadResponse,
+        models::deepfake_admin::FinalizeMediaUploadRequest,
         models::user::User,
         models::user::Claims,
         models::progress::UserChallengeProgress,
@@ -187,6 +218,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         )
         .route("/api/progress/beacon", post(handlers::beacon_sync));
 
+    let internal_routes = Router::new().route(
+        "/api/v1/internal/deepfakes/attempts/:id/context",
+        get(handlers::get_deepfake_attempt_context),
+    );
+
     let admin_routes = Router::new()
         .route(
             "/api/v1/admin/users",
@@ -219,6 +255,26 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         )
         .route("/api/v1/admin/questions", get(handlers::list_questions_v1))
         .route(
+            "/api/v1/admin/deepfake-packs",
+            get(handlers::list_deepfake_packs).post(handlers::create_deepfake_pack),
+        )
+        .route(
+            "/api/v1/admin/deepfake-packs/cases",
+            post(handlers::create_deepfake_case),
+        )
+        .route(
+            "/api/v1/admin/deepfake-packs/uploads",
+            post(handlers::create_media_upload),
+        )
+        .route(
+            "/api/v1/admin/deepfake-packs/uploads/finalize",
+            post(handlers::finalize_media_upload),
+        )
+        .route(
+            "/api/v1/admin/deepfake-packs/:id/publish",
+            post(handlers::publish_deepfake_pack),
+        )
+        .route(
             "/api/v1/admin/questions/{id}/approve",
             post(handlers::approve_question_v1),
         )
@@ -235,7 +291,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             "/api/challenges",
             get(handlers::get_challenges).post(handlers::record_progress),
         )
-        .route("/api/v1/challenges", get(handlers::get_challenges_v1))
+        .route(
+            "/api/v1/challenges",
+            get(handlers::get_challenges_v1).post(handlers::submit_deepfake_verdict),
+        )
         .route("/api/challenges/submit", post(handlers::submit_question))
         .route("/api/progress", get(handlers::get_progress))
         .route(
@@ -289,6 +348,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             "/api/v1/simulations/:id/results",
             get(handlers::get_disinformation_results),
         )
+        .route(
+            "/api/v1/deepfake-media/:id",
+            get(handlers::deepfake_media_playback),
+        )
         .merge(admin_routes)
         .layer(axum::middleware::from_fn_with_state(
             pool.clone(),
@@ -297,6 +360,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let app = Router::new()
         .merge(public_routes)
+        .merge(internal_routes)
         .merge(authenticated_routes)
         .merge(SwaggerUi::new("/swagger-ui").url("/api-docs/openapi.json", ApiDoc::openapi()))
         .layer(cors)

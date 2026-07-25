@@ -1,7 +1,9 @@
-pub mod challenge;
-pub mod user;
-pub mod progress;
 pub mod admin;
-pub mod simulation;
-pub mod profile;
+pub mod challenge;
+pub mod deepfake;
+pub mod deepfake_admin;
 pub mod disinformation;
+pub mod profile;
+pub mod progress;
+pub mod simulation;
+pub mod user;

@@ -58,8 +58,16 @@ services:
     environment:
       - DATABASE_URL=postgresql://postgres:postgres@supabase-db:5432/postgres
       - JWT_SECRET=${JWT_SECRET:-change-me-in-production}
+      - ZEROCLAW_INTERNAL_TOKEN=${ZEROCLAW_INTERNAL_TOKEN:?Set ZEROCLAW_INTERNAL_TOKEN to a long random shared secret}
       - PROGRESS_ENCRYPTION_KEY=${PROGRESS_ENCRYPTION_KEY:?Set PROGRESS_ENCRYPTION_KEY to a base64-encoded 32-byte key}
       - PROGRESS_ENCRYPTION_KEY_VERSION=${PROGRESS_ENCRYPTION_KEY_VERSION:-1}
+      - DEEPFAKE_MEDIA_BUCKET=${DEEPFAKE_MEDIA_BUCKET:-}
+      - DEEPFAKE_MEDIA_REGION=${DEEPFAKE_MEDIA_REGION:-eu-west-1}
+      - DEEPFAKE_MEDIA_ENDPOINT=${DEEPFAKE_MEDIA_ENDPOINT:-}
+      - DEEPFAKE_MEDIA_FORCE_PATH_STYLE=${DEEPFAKE_MEDIA_FORCE_PATH_STYLE:-false}
+      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID:-}
+      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY:-}
+      - AWS_SESSION_TOKEN=${AWS_SESSION_TOKEN:-}
       - RUST_LOG=info
     depends_on:
       - supabase-db
@@ -80,6 +88,8 @@ services:
     environment:
       - ZCLAW_HOST=0.0.0.0
       - ZCLAW_PORT=8081
+      - DATABASE_SERVICE_URL=http://backend-service:8080
+      - ZEROCLAW_INTERNAL_TOKEN=${ZEROCLAW_INTERNAL_TOKEN:?Set ZEROCLAW_INTERNAL_TOKEN to a long random shared secret}
       - OLLAMA_HOST=http://ai-service:11434
       - OLLAMA_MODEL=cyber-compass:latest
       - GEMINI_API_KEY=${GOOGLE_GEMINI_API_KEY}

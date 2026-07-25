@@ -116,7 +116,7 @@ pub async fn get_challenges(
     _auth: Auth,
     State(db): State<Db>,
     Query(params): Query<CategoryQuery>,
-) -> Result<impl IntoResponse, ServerError> {
+) -> Result<Json<serde_json::Value>, ServerError> {
     let locale = params.locale.as_deref().unwrap_or("en");
 
     let category_slug = match params.category {
@@ -224,7 +224,17 @@ pub async fn get_challenges_v1(
     auth: Auth,
     State(db): State<Db>,
     Query(params): Query<CategoryQuery>,
-) -> Result<impl IntoResponse, ServerError> {
+) -> Result<Json<serde_json::Value>, ServerError> {
+    if params.category.as_deref() == Some("deepfakes") {
+        return super::deepfake::get_deepfake_challenges(
+            auth,
+            State(db),
+            Query(super::deepfake::DeepfakeQuery {
+                locale: params.locale,
+            }),
+        )
+        .await;
+    }
     get_challenges(auth, State(db), Query(params)).await
 }
 
