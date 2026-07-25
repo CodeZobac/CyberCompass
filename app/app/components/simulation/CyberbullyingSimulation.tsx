@@ -136,12 +136,13 @@ export default function CyberbullyingSimulation({ locale }: { locale: string }) 
     setServiceError(null);
     if (event.event === 'role_changed') setActiveRole(event.data.role);
     if (event.event === 'intervention_required') { setPaused(true); setIntensity(event.data.intensity); }
-    if (event.event === 'text_delta') {
+    if (event.event === 'text_delta' && 'messageId' in event.data) {
+      const delta = event.data;
       setMessages((current) => {
-        const existing = current.find((item) => item.id === event.data.messageId);
+        const existing = current.find((item) => item.id === delta.messageId);
         return existing
-          ? current.map((item) => item.id === event.data.messageId ? { ...item, text: item.text + event.data.text } : item)
-          : [...current, { id: event.data.messageId, role: event.data.role, text: event.data.text }];
+          ? current.map((item) => item.id === delta.messageId ? { ...item, text: item.text + delta.text } : item)
+          : [...current, { id: delta.messageId, role: delta.role, text: delta.text }];
       });
     }
     if (event.event === 'turn_state') { setTurn(event.data.turn); setDifficulty(event.data.difficulty); setIntensity(event.data.intensity); }

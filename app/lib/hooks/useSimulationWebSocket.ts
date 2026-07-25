@@ -45,6 +45,7 @@ export type SimulationEvent =
   | { event: 'post_ready'; data: { postId: string; sequence: number } }
   | { event: 'impact_update'; data: { postId: string; sequence: number; credibility: 'misleading' | 'credible' | 'ambiguous'; action: FeedAction; baseScore: number; streak: number; streakBonus: number; itemScore: number; amplificationDelta: number; elapsedMs: number; feedback: string; explanation: string; cues: string[] } }
   | { event: 'disinformation_complete'; data: { postCount: number; overallScore: number; longestStreak: number; harmfulAmplification: number } }
+  | { event: 'text_delta'; data: { channel: 'deepfake_feedback' | 'personal_media_analysis'; attemptId: string; text: string; isFinished: boolean } }
   | { event: 'error'; data: { text: string; recoverable?: boolean } };
 
 interface Options {

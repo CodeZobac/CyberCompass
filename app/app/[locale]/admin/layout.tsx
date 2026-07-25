@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { useQuery } from '@tanstack/react-query';
-import { BookOpenCheck, LayoutDashboard, ShieldCheck, Users } from 'lucide-react';
+import { BookOpenCheck, LayoutDashboard, ScanFace, ShieldCheck, Users } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import Header from '../../components/Header';
 import { adminFetch, AdminStatus, localizedAdminPath } from '../../../lib/admin';
@@ -35,6 +35,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const links = [
     [localizedAdminPath(locale), t('nav.dashboard'), LayoutDashboard],
     [localizedAdminPath(locale, '/challenges'), t('nav.challenges'), BookOpenCheck],
+    [localizedAdminPath(locale, '/deepfakes'), t('nav.deepfakes'), ScanFace],
     [localizedAdminPath(locale, '/questions'), t('nav.questions'), ShieldCheck],
     ...(admin.data.isRootAdmin || admin.data.canManageAdmins
       ? [[localizedAdminPath(locale, '/users'), t('nav.users'), Users] as const]
