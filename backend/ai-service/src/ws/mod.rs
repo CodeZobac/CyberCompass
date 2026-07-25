@@ -203,18 +203,35 @@ async fn dispatch_client_event(
             ("langfuse.trace.metadata.channel", "websocket".into()),
             (
                 "langfuse.trace.metadata.product",
-                if message.event == "disinformation_start" || matches!(message.event.as_str(), "scroll_past" | "report" | "like" | "share") {
+                if matches!(message.event.as_str(), "deepfake_feedback_request" | "personal_media_analysis_request") {
+                    "deepfake_detection".into()
+                } else if message.event == "disinformation_start" || matches!(message.event.as_str(), "scroll_past" | "report" | "like" | "share") {
                     "disinformation_simulation".into()
                 } else { "cyberbullying_simulation".into() },
             ),
             ("langfuse.trace.metadata.event", message.event.clone()),
         ],
     );
-    observability::record_content(&span, Some(&message.data.to_string()), None);
+    let trace_input = if message.event == "personal_media_analysis_request" {
+        json!({
+            "mediaKind": message.data.get("mediaKind"),
+            "featureCount": message.data.get("features").and_then(Value::as_object).map(|features| features.len()).unwrap_or(0),
+            "contentExported": false
+        }).to_string()
+    } else {
+        message.data.to_string()
+    };
+    observability::record_content(&span, Some(&trace_input), None);
     tracing::info!(session_id = %session_id, event = %message.event, "WebSocket event received");
     match message.event.as_str() {
         "evaluate_response" => {
             handle_legacy_feedback(socket, &state.provider, session_id, &message.data).await
+        }
+        "deepfake_feedback_request" => {
+            handle_deepfake_feedback(socket, state, session_id, &message.data, false).await
+        }
+        "personal_media_analysis_request" => {
+            handle_deepfake_feedback(socket, state, session_id, &message.data, true).await
         }
         "simulation_start" => {
             handle_simulation_start(socket, state, session_id, &message.data).await
@@ -1073,6 +1090,126 @@ fn parse_json<T: for<'de> Deserialize<'de>>(text: &str) -> Option<T> {
         let end = trimmed.rfind('}')?;
         serde_json::from_str(&trimmed[start..=end]).ok()
     })
+}
+
+#[tracing::instrument(
+    name = "operation.unit",
+    skip_all,
+    fields(session_id = %session_id, operation = "deepfake_tool_context")
+)]
+async fn deepfake_tool_context(
+    state: &AppState,
+    session_id: &str,
+    data: &Value,
+    personal: bool,
+) -> (Value, Value) {
+    observability::configure_span(
+        &tracing::Span::current(),
+        [("langfuse.session.id", session_id.into())],
+    );
+    let media = match state.registry.tool("analyze_media_metadata") {
+        Some(tool) => tool.execute(data.clone()).await,
+        None => json!({"error":"media analysis tool unavailable"}),
+    };
+    let adaptive = if personal {
+        json!({"personalAnalysis":true})
+    } else {
+        match state.registry.tool("adaptive_deepfake_difficulty") {
+            Some(tool) => tool.execute(data.clone()).await,
+            None => json!({"error":"adaptive difficulty tool unavailable"}),
+        }
+    };
+    (media, adaptive)
+}
+
+#[tracing::instrument(
+    name = "orchestration.flow",
+    skip_all,
+    fields(session_id = %session_id, strategy = "deepfake_feedback")
+)]
+async fn handle_deepfake_feedback(
+    socket: &mut WebSocket,
+    state: &AppState,
+    session_id: &str,
+    data: &Value,
+    personal: bool,
+) {
+    observability::configure_span(
+        &tracing::Span::current(),
+        [("langfuse.session.id", session_id.into())],
+    );
+    let locale = data.get("locale").and_then(Value::as_str).unwrap_or("en");
+    let attempt_id = data.get("attemptId").and_then(Value::as_str).unwrap_or("personal");
+    let (media, adaptive) = deepfake_tool_context(state, session_id, data, personal).await;
+    let fallback = if personal {
+        if locale == "pt" {
+            "A análise local encontrou apenas características técnicas agregadas. Estes sinais podem orientar uma inspeção, mas não provam se o conteúdo é real ou gerado."
+        } else {
+            "The local analysis found only aggregate technical characteristics. These signals can guide inspection, but they cannot prove whether content is real or generated."
+        }
+    } else if locale == "pt" {
+        "O resultado foi guardado. Reveja os indicadores apresentados; use vários sinais em conjunto e confirme sempre a origem do conteúdo."
+    } else {
+        "Your result was saved. Review the listed indicators, combine several signals, and always verify the content's source."
+    };
+
+    if media.get("error").is_some() {
+        emit(socket, "text_delta", json!({
+            "channel": if personal { "personal_media_analysis" } else { "deepfake_feedback" },
+            "attemptId": attempt_id, "text": fallback, "isFinished": false
+        })).await;
+        emit(socket, "text_delta", json!({
+            "channel": if personal { "personal_media_analysis" } else { "deepfake_feedback" },
+            "attemptId": attempt_id, "text": "", "isFinished": true
+        })).await;
+        return;
+    }
+
+    let system = if personal {
+        format!(
+            "{} You are a media-literacy coach. Discuss only the supplied aggregate technical features. Never classify the media as authentic or fake, identify a person, or imply forensic certainty.",
+            crate::llm::build_system_prompt(locale)
+        )
+    } else {
+        format!(
+            "{} You are a media-literacy coach. Ground every claim in the authoritative context. Explain the verdict, selected and missed indicators, creation method, and one practical next step. Never invent clues.",
+            crate::llm::build_system_prompt(locale)
+        )
+    };
+    let prompt = format!(
+        "Authoritative media context:\n{}\n\nAdaptive context:\n{}\n\nWrite concise, supportive feedback in 4-6 sentences.",
+        media, adaptive
+    );
+    match run_inference(
+        &state.provider,
+        session_id,
+        if personal { "personal_media_analysis" } else { "deepfake_feedback" },
+        &system,
+        &prompt,
+    )
+    .await
+    {
+        Ok(output) => {
+            for chunk in output.chunks {
+                if !emit(socket, "text_delta", json!({
+                    "channel": if personal { "personal_media_analysis" } else { "deepfake_feedback" },
+                    "attemptId": attempt_id, "text": chunk, "isFinished": false
+                })).await {
+                    return;
+                }
+            }
+        }
+        Err(_) => {
+            emit(socket, "text_delta", json!({
+                "channel": if personal { "personal_media_analysis" } else { "deepfake_feedback" },
+                "attemptId": attempt_id, "text": fallback, "isFinished": false
+            })).await;
+        }
+    }
+    emit(socket, "text_delta", json!({
+        "channel": if personal { "personal_media_analysis" } else { "deepfake_feedback" },
+        "attemptId": attempt_id, "text": "", "isFinished": true
+    })).await;
 }
 
 #[tracing::instrument(name = "orchestration.flow", skip_all, fields(session_id = %session_id, strategy = "legacy_feedback"))]

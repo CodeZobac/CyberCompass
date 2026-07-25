@@ -3,6 +3,7 @@ mod observability;
 mod runtime;
 mod ws;
 mod disinformation;
+mod deepfake;
 
 use axum::routing::get;
 use axum::Router;
@@ -19,6 +20,8 @@ async fn main() {
     tracing::info!(provider = %llm_provider.description(), "AI provider configured");
     let registry = std::sync::Arc::new(runtime::Registry::new());
     registry.register_tool(std::sync::Arc::new(runtime::RoleTransitionTool));
+    registry.register_tool(std::sync::Arc::new(deepfake::MediaAnalysisTool::from_env()));
+    registry.register_tool(std::sync::Arc::new(deepfake::AdaptiveDifficultyTool::from_env()));
     registry.set_memory(std::sync::Arc::new(runtime::InMemoryMemory::default()));
     let llm_state = ws::AppState {
         provider: std::sync::Arc::new(llm_provider),
