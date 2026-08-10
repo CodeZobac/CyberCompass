@@ -20,6 +20,7 @@
 - Recent activity combines challenges and simulations by actual completion date. Current and longest streaks are calculated from distinct activity dates rather than placeholders.
 - Dashboard and profile use unified activity count/learning score, show simulation records on relevant category cards, localize stable milestone metadata keys, and refresh immediately after completion.
 - The React Query analytics key is versioned with `v2`, and dashboard/profile use fallbacks to legacy `completedChallenges`/`averageScore` fields. This prevents runtime crashes during HMR, stale client caches, or rolling restarts where an older backend response lacks the new fields.
+- Analytics progress rows use dynamic `query_as` with an explicit row type so builds do not depend on unavailable SQLx offline metadata. Correctness from the left-joined challenge option is `COALESCE`d to false: migration 011 intentionally permits administrative option deletion to clear `selected_option_id`, so the joined `is_correct` value can legitimately be null.
 
 ## Milestones
 - Authoritative completion idempotently awards `first_simulation`, `strong_simulation_score` (score >=80), and disinformation-only `signal_guardian` (streak >=3 and harmful amplification <=0).

@@ -18,6 +18,15 @@ struct CategoryBuilder {
     total_difficulty: f64,
 }
 
+#[derive(sqlx::FromRow)]
+struct AnalyticsProgressRow {
+    selected_option_id: Option<Uuid>,
+    is_completed: bool,
+    completed_at: Option<DateTime<Utc>>,
+    category_id: Uuid,
+    option_is_correct: bool,
+}
+
 #[derive(Default)]
 struct ActivityDay {
     challenges: i32,
@@ -26,24 +35,19 @@ struct ActivityDay {
 }
 
 pub async fn calculate_analytics(user_id: &str, db: &Db) -> Result<ProfileAnalytics, ServerError> {
-    let progress_rows = sqlx::query!(
+    let progress_rows = sqlx::query_as::<_, AnalyticsProgressRow>(
         r#"SELECT
-            ucp.challenge_id,
             ucp.selected_option_id,
             ucp.is_completed,
             ucp.completed_at,
-            c.difficulty,
             c.category_id,
-            cc.name as category_name,
-            cc.slug as category_slug,
-            co.is_correct as option_is_correct
+            COALESCE(co.is_correct, FALSE) as option_is_correct
            FROM user_challenge_progress ucp
            JOIN challenges c ON c.id = ucp.challenge_id
-           JOIN challenge_categories cc ON cc.id = c.category_id
            LEFT JOIN challenge_options co ON co.id = ucp.selected_option_id
            WHERE ucp.user_id = $1"#,
-        user_id
     )
+    .bind(user_id)
     .fetch_all(db)
     .await
     .map_err(|error| ServerError::Internal(error.to_string()))?;

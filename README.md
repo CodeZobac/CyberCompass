@@ -1,314 +1,107 @@
-# Cyber Compass
+# CyberCompass
 
-Cyber Compass is an educational platform focused on teaching cyber ethics through interactive ethical dilemmas. The platform helps users develop critical thinking skills related to digital issues, online safety, privacy, and digital citizenship.
+CyberCompass is a bilingual cyber-ethics learning platform for practicing difficult online decisions in a safe environment. It combines structured learning challenges, interactive simulations, progress analytics, and AI-assisted feedback across topics such as cyberbullying, deepfakes, disinformation, and catfishing.
 
-## Table of Contents
+The interface is available in English and Portuguese.
 
-- [Project Overview](#project-overview)
-- [Features](#features)
-- [Technology Stack](#technology-stack)
-- [Prerequisites](#prerequisites)
-- [Installation and Setup](#installation-and-setup)
-  - [Installing Make](#installing-make)
-  - [Setting up Docker and Docker Compose](#setting-up-docker-and-docker-compose)
-  - [Setting up NVIDIA Container Toolkit](#setting-up-nvidia-container-toolkit)
-- [Running the Application](#running-the-application)
-  - [Port Conflict Disclaimer](#port-conflict-disclaimer)
-- [Project Structure](#project-structure)
-- [AI Model](#ai-model)
-- [Multilingual Support](#multilingual-support)
-- [Development](#development)
-- [Troubleshooting](#troubleshooting)
+## What is included
 
-## Project Overview
+- Google sign-in with stateless NextAuth JWT sessions
+- Locale-aware English and Portuguese application routes
+- Cyberbullying and disinformation simulations
+- Deepfake detection challenges with adaptive AI feedback
+- Catfishing and cyber-safety learning content
+- Authenticated and anonymous progress tracking
+- Ethical-development analytics, achievements, profile sharing, and PDF export
+- Community question submission
+- Role-protected administration for users, categories, challenges, and submitted questions
+- Pluggable DeepSeek, Gemini, and local Ollama model providers
+- Optional Langfuse/OpenTelemetry tracing for AI interactions
+- OpenAPI documentation for the database API
 
-Cyber Compass is a web application that presents users with ethical dilemmas related to digital issues such as cyberbullying, deepfakes, catfishing, and disinformation. Users can select responses to these dilemmas and receive educational feedback from an AI assistant that evaluates their answers and provides constructive guidance.
+## Architecture
 
-## Features
+CyberCompass is split into three application services:
 
-- User registration and authentication
-- Interactive ethical dilemmas with multiple-choice responses
-- AI-powered educational feedback
-- Progress tracking
-- Multilingual support (English and Portuguese)
-- Educational resources on cyber ethics topics
+```text
+Browser
+  ├── HTTP ───────> Next.js (port 3000)
+  │                   └── route handlers ─────> Database service (port 8080)
+  │                                                └── PostgreSQL (port 5432)
+  └── WebSocket ──> AI service (port 8081, /ws)
+                       ├── DeepSeek / Gemini
+                       ├── Ollama (port 11434)
+                       └── internal challenge context ─> Database service
+```
 
-## Technology Stack
+| Directory | Responsibility | Main technologies |
+| --- | --- | --- |
+| `app/` | User interface, localization, authentication, client state, and browser-facing API route handlers | Next.js 15, React 19, TypeScript, Tailwind CSS 4, NextAuth, next-intl, React Query |
+| `backend/database-service/` | Persistence, JWT authorization, progress, analytics, challenges, simulations, and administration | Rust, Axum, SQLx, PostgreSQL, Utoipa |
+| `backend/ai-service/` | Real-time AI orchestration, safety checks, streamed feedback, tools, memory, and model-provider integrations | Rust, Axum WebSockets, Tokio, OpenTelemetry |
 
-- **Frontend**: Next.js 15, React 19, TailwindCSS 4
-- **UI**: [Buoucoding](https://ui.buoucoding.com)
-- **Backend**: Next.js API routes
-- **Authentication**: NextAuth.js
-- **Database**: Supabase
-- **AI**: Custom Ollama model based on ALIENTELLIGENCE/psychologistv2
-- **Internationalization**: next-intl
-- **Containerization**: Docker and Docker Compose
+Browser-facing database requests stay behind Next.js route handlers. PostgreSQL mutations belong to the database service, while real-time AI events belong to the AI WebSocket service.
 
 ## Prerequisites
 
-Before you begin, ensure you have the following installed:
+For local development:
 
-- [Make](https://www.gnu.org/software/make/) (for running setup scripts)
-- [Docker](https://docs.docker.com/get-docker/)
-- [Docker Compose](https://docs.docker.com/compose/install/)
-- [NVIDIA GPU](https://www.nvidia.com/) (recommended for optimal AI performance)
-- [NVIDIA Drivers](https://www.nvidia.com/Download/index.aspx)
+- Node.js 20 or newer and npm
+- Rust stable and Cargo
+- PostgreSQL 15 or newer
+- `make`
 
-## Installation and Setup
+For the containerized stack:
 
-### Installing Make
+- Docker Engine with Docker Compose
+- An NVIDIA GPU and NVIDIA Container Toolkit for the current Ollama GPU reservation, or an external DeepSeek/Gemini provider
 
-**Official Make Installation for Ubuntu/Debian:**
+Google OAuth credentials are required to sign in. At least one supported LLM provider must also be configured.
 
-```bash
-# Update package index
-sudo apt-get update
+## Configuration
 
-# Install build-essential which includes make
-sudo apt-get install -y build-essential
-
-# Verify installation
-make --version
-```
-
-**Alternative installation methods:**
-
-For other Linux distributions:
-- **CentOS/RHEL/Fedora**: `sudo yum install make` or `sudo dnf install make`
-- **Arch Linux**: `sudo pacman -S make`
-- **macOS**: Install Xcode command line tools: `xcode-select --install`
-- **Windows**: Install via [Chocolatey](https://chocolatey.org/): `choco install make`
-
-### Setting up Docker and Docker Compose
-
-**Automated Setup (Recommended):**
-
-Use our automated setup script that follows Docker's official installation method:
+Copy the committed examples before starting services locally:
 
 ```bash
-make setup_docker
+cp app/.env.example app/.env
+cp backend/database-service/.env.example backend/database-service/.env
+cp backend/ai-service/.env.example backend/ai-service/.env
 ```
 
-This command will:
-1. Update package index
-2. Install prerequisites (apt-transport-https, ca-certificates, curl, gnupg, lsb-release)
-3. Add Docker's official GPG key
-4. Set up the stable Docker repository
-5. Install Docker Engine, CLI, and containerd
-6. Install Docker Compose Plugin (official method)
-7. Add current user to docker group
+Replace every placeholder. In particular:
 
-**Important:** After running this command, you must log out and log back in for the docker group changes to take effect.
+- `NEXTAUTH_SECRET` in `app/.env` must equal `JWT_SECRET` in the database service.
+- `JWT_ISSUER` and `JWT_AUDIENCE` must match between the web and database services.
+- `ZEROCLAW_INTERNAL_TOKEN` must match between both Rust services.
+- `PROGRESS_ENCRYPTION_KEY` must be a base64-encoded 32-byte key. Generate one with `openssl rand -base64 32`.
+- `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` configure Google sign-in.
+- `NEXT_PUBLIC_ZCLAW_WS_URL` points the browser to the AI service. The client normalizes the URL to `/ws`.
 
-**Manual Installation:**
+### Choose an AI provider
 
-If you prefer to install manually, follow the [official Docker installation guide](https://docs.docker.com/engine/install/ubuntu/) for your operating system.
+Set `LLM_PROVIDER` in `backend/ai-service/.env` to one of:
 
-### Setting up NVIDIA Container Toolkit
+| Value | Required configuration |
+| --- | --- |
+| `deepseek` | `DEEPSEEK_API_KEY`, with optional base URL and model overrides |
+| `gemini` | `GEMINI_API_KEY`, with an optional `GEMINI_MODEL` |
+| `ollama` | `OLLAMA_HOST` and `OLLAMA_MODEL` |
 
-If you have an NVIDIA GPU, you'll need to set up the NVIDIA Container Toolkit to enable GPU acceleration for the AI model:
+If `LLM_PROVIDER` is omitted, the service selects Gemini when a Gemini key is present and otherwise falls back to Ollama.
+
+Langfuse tracing is disabled by default. To enable it, set `LANGFUSE_ENABLED=true` and provide both Langfuse keys in the AI service environment.
+
+## Run locally
+
+Start PostgreSQL first and create the database referenced by `DATABASE_URL`. Then run each service in a separate terminal from the repository root:
 
 ```bash
-make setup_nvidia
+make backend-run-db
 ```
-
-This command will:
-1. Add NVIDIA's GPG key to your system
-2. Add the NVIDIA Container Toolkit repository
-3. Update package lists
-4. Install the NVIDIA Container Toolkit
-5. Configure Docker daemon for NVIDIA runtime
-6. Restart Docker service
-
-### Project Setup
-
-1. Clone this repository:
-```bash
-git clone https://github.com/CodeZobac/cyber-compass.git
-cd cyber-compass
-```
-
-2. Build the Docker images:
-```bash
-make build
-```
-
-## Running the Application
-
-To start all services (web application and AI model):
 
 ```bash
-make start
+make backend-run-ai
 ```
-
-This will:
-- Start the Docker containers in detached mode
-- Make the `create-model.sh` script executable
-- Wait for services to start
-- Create the custom AI model
-- Display URLs for the application and Ollama service
-
-To view logs from running containers:
-
-```bash
-make logs
-```
-
-To stop all services:
-
-```bash
-make stop
-```
-
-To restart services:
-
-```bash
-make restart
-```
-
-To clean up containers, volumes, and database files:
-
-```bash
-make clean
-```
-
-### Access the application
-
-Once started, the application will be available at:
-- Web application: http://localhost:3000
-- Ollama AI service: http://localhost:11434
-
-### Port Conflict Disclaimer
-
-If you encounter the following error when running `make start`:
-
-```
-Error response from daemon: failed to set up container networking: driver failed programming external connectivity on endpoint cybercompass-ai-service-1 (e4d0462277da1eade52e5cb85ad4404767e8f1de2f77a43a561681789c486287): Bind for 0.0.0.0:11434 failed: port is already allocated
-make: *** [Makefile:43: start] Error 1
-```
-
-This error occurs when port 11434 is already in use by another Ollama instance running on your system. The port conflict can be caused by either a system-wide Ollama installation or another Docker container using the same port.
-
-#### Diagnostic Step
-
-First, identify what's using port 11434:
-
-```bash
-sudo lsof -i :11434
-```
-
-If you see output like this, it means Docker containers are using the port:
-```
-COMMAND     PID USER   FD   TYPE DEVICE SIZE/OFF NODE NAME
-docker-pr 61032 root    7u  IPv4 615400      0t0  TCP *:11434 (LISTEN)
-docker-pr 61038 root    7u  IPv6 615401      0t0  TCP *:11434 (LISTEN)
-```
-
-#### Resolution Steps
-
-**For System-wide Ollama Installation:**
-
-1. **Stop the Ollama service:**
-   ```bash
-   sudo systemctl stop ollama
-   ```
-
-2. **Disable it from starting automatically (optional):**
-   ```bash
-   sudo systemctl disable ollama
-   ```
-
-3. **Or kill any Ollama processes:**
-   ```bash
-   pkill ollama
-   ```
-
-**For Docker Container Conflicts:**
-
-1. **List all running containers:**
-   ```bash
-   docker ps
-   ```
-
-2. **Stop containers using port 11434 (replace with actual container name/ID from `docker ps`):**
-   ```bash
-   docker stop container_name_or_id
-   ```
-
-3. **Or stop all containers if needed:**
-   ```bash
-   docker stop $(docker ps -q)
-   ```
-
-4. **Remove containers if they're not needed (replace with actual container name/ID):**
-   ```bash
-   docker rm container_name_or_id
-   ```
-
-**For Docker Compose conflicts:**
-
-1. **Stop any other Docker Compose projects that might be using Ollama:**
-   ```bash
-   docker compose down
-   ```
-
-2. **In other project directories, check for running services:**
-   ```bash
-   cd /path/to/other/project && docker compose ps
-   ```
-
-#### Final Verification
-
-1. **Verify port 11434 is free:**
-   ```bash
-   sudo lsof -i :11434
-   ```
-
-2. **If the port is still occupied, forcefully kill the process using the PID from the lsof output:**
-   ```bash
-   sudo kill -9 61032
-   sudo kill -9 61038
-   ```
-   
-   Replace `61032` and `61038` with the actual PIDs shown in your `lsof` output.
-
-3. **Start the CyberCompass application:**
-   ```bash
-   make start
-   ```
-
-**Note:** The containerized Ollama service in this project needs exclusive access to port 11434 to function properly. Make sure no other Ollama instances (system-wide or containerized) are running before starting this application.
-
-## Project Structure
-
-- `/app` - Next.js application
-  - `/app/app` - Application components and routes
-  - `/app/components` - Reusable UI components
-  - `/app/lib` - Utility functions and libraries
-  - `/app/messages` - Internationalization files
-- `/Modelfile` - Definition for the custom AI model
-- `create-model.sh` - Script to create the AI model in Ollama
-- `docker-compose.yml` - Docker Compose configuration
-- `Makefile` - Commands for building and running the application
-
-## AI Model
-
-Cyber Compass uses a custom AI model based on ALIENTELLIGENCE/psychologistv2, specialized for evaluating ethical responses to digital dilemmas. The model is configured to:
-
-- Evaluate user responses to ethical dilemmas
-- Provide constructive feedback
-- Explain ethical principles relevant to digital environments
-- Support both English and Portuguese languages
-
-## Multilingual Support
-
-The application supports both English and Portuguese languages. Language files are stored in the `/app/messages` directory.
-
-## Development
-
-For development purposes, the Next.js application is mounted as a volume in the Docker container, enabling hot-reloading of changes made to the codebase.
-
-To run the application in development mode outside of Docker:
 
 ```bash
 cd app
@@ -316,14 +109,118 @@ npm install
 npm run dev
 ```
 
-## Troubleshooting
+The database service applies pending SQLx migrations automatically at startup.
 
-- **Make Command Not Found**: Install make using the instructions in the [Installing Make](#installing-make) section.
-- **Docker Permission Denied**: Ensure you've logged out and logged back in after running `make setup_docker` to apply docker group membership.
-- **GPU Not Detected**: Ensure you have the latest NVIDIA drivers installed and that the NVIDIA Container Toolkit is properly configured with `make setup_nvidia`.
-- **Services Not Starting**: Check logs with `make logs` to identify any startup issues.
-- **Model Creation Failing**: Ensure your system has enough resources (RAM and GPU memory) for the AI model.
+Once running:
 
----
+- Web application: <http://localhost:3000>
+- Database API: <http://localhost:8US-4: Interactive Deepfake Detection Challenge080>
+- Swagger UI: <http://localhost:8080/swagger-ui>
+- OpenAPI document: <http://localhost:8080/api-docs/openapi.json>
+- AI health check: <http://localhost:8081/health>
+- AI WebSocket: `ws://localhost:8081/ws`
 
-For more information, please refer to the user stories in the `user_stories.md` file or contact the project maintainers.
+## Run with Docker Compose
+
+The Compose file reads required shared values from the root `.env`. At minimum, configure:
+
+```dotenv
+JWT_SECRET=replace-with-the-same-value-used-by-nextauth
+ZEROCLAW_INTERNAL_TOKEN=replace-with-a-long-random-secret
+PROGRESS_ENCRYPTION_KEY=replace-with-a-base64-encoded-32-byte-key
+LLM_PROVIDER=deepseek
+DEEPSEEK_API_KEY=replace-with-your-provider-key
+```
+
+Keep the service-specific environment files configured as well; the development web container mounts `app/`.
+
+Build and start the complete stack:
+
+```bash
+docker compose up --build
+```
+
+Or use the Make targets:
+
+```bash
+make build
+make start
+make logs
+```
+
+`make start` also waits for Ollama and creates the local `cyber-compass:latest` model from `Modelfile`.
+
+Stop the stack with:
+
+```bash
+make stop
+```
+
+> `make clean` runs `docker compose down -v` and permanently removes the development PostgreSQL and Ollama volumes.
+
+## Development
+
+Useful commands from the repository root:
+
+```bash
+# Type-check the frontend
+cd app && npx tsc --noEmit
+
+# Test and check the AI service
+cd backend/ai-service && cargo test && cargo check
+
+# Check the database service
+cd backend/database-service && cargo check
+
+# Run both Rust test suites
+make backend-test
+
+# Check patches for whitespace errors
+git diff --check
+```
+
+Apply database migrations manually when needed:
+
+```bash
+cd backend/database-service
+cargo sqlx migrate run
+```
+
+New schema changes belong in forward-only, numbered SQL files under `backend/database-service/migrations/`.
+
+## Project layout
+
+```text
+.
+├── app/
+│   ├── app/[locale]/             # Localized pages
+│   ├── app/api/                  # Browser-facing HTTP route handlers
+│   ├── app/components/           # React UI and feature components
+│   ├── lib/                      # API clients, hooks, auth, and shared logic
+│   └── messages/                 # English and Portuguese catalogs
+├── backend/
+│   ├── database-service/
+│   │   ├── migrations/           # Forward-only PostgreSQL migrations
+│   │   └── src/                  # Axum REST API, models, middleware, and SQLx
+│   └── ai-service/
+│       └── src/                  # WebSocket protocol, orchestration, tools, and LLMs
+├── docker-compose.yml
+├── Makefile
+├── Modelfile
+└── create-model.sh
+```
+
+## Contribution notes
+
+- Preserve locale-aware routing under `app/app/[locale]/` and update both message catalogs for user-facing text.
+- Keep browser HTTP calls behind Next.js route handlers.
+- Register new public database handlers and schemas in Utoipa.
+- Update Rust WebSocket payloads and the corresponding TypeScript event unions together.
+- Treat LLM output as untrusted: validate structured output, clamp values, and retain deterministic fallbacks.
+- Never commit credentials. Keep real values in ignored `.env` files.
+
+See [AGENTS.md](AGENTS.md) for the complete contributor and verification guide.
+
+## License
+
+This project is licensed under the terms in [LICENSE.md](LICENSE.md).
